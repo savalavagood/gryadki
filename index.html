@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<title>Грядки</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Грядки">
+<meta name="claude:search" content="Грядки — спокойная головоломка без рекламы: перетаскивайте фигуры из овощей на поле 8×8 и собирайте урожай целыми рядами и столбцами. Есть корзина для запасной фигуры, золотые семена и комбо.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+body{background:#f3ead7;color:#3d2b1c;font-family:ui-rounded,system-ui,sans-serif;min-height:100dvh;overscroll-behavior:none;padding:calc(env(safe-area-inset-top) + 10px) 12px calc(env(safe-area-inset-bottom) + 10px);display:flex;flex-direction:column;align-items:center;gap:12px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{width:var(--w);display:flex;justify-content:space-between;align-items:center}
+:root{--w:min(94vw,440px,58dvh)}
+h1{font-size:26px;color:#4c7a34}
+.sc{text-align:right;font-size:13px}.sc b{font-size:26px;display:block}
+</style>
+<header><h1>🌱 Грядки</h1><div class="sc"><b id="score">0</b>рекорд <span id="best">0</span></div></header>
+<style>
+#board{width:var(--w);aspect-ratio:1;display:grid;grid-template:repeat(8,1fr)/repeat(8,1fr);gap:3px;padding:6px;background:#8a5a36;border-radius:14px}
+.c{background:#a8754c;border-radius:6px;display:grid;place-items:center;font-size:calc(var(--w)/13);line-height:1;overflow:hidden}
+.c.f,.p i{background:#cfe3a4}
+.c.g{background:#ffd84a!important}
+.c.ghost{background:#dcc59a;opacity:.75}
+.c.will{background:#fff3b0!important}
+.c.pop{animation:pop .4s}
+@keyframes pop{from{background:#fff;transform:scale(1.25)}}
+#msg{height:20px;font-weight:700;color:#b4541d}
+</style>
+<div id="board"></div>
+<div id="msg" aria-live="polite"></div>
+<style>
+#tray{width:var(--w);display:grid;grid-template-columns:repeat(3,1fr) 1.1fr;gap:6px}
+.slot{height:calc(var(--w)/3.6);display:grid;place-items:center;border-radius:12px;background:#e6d8bb;touch-action:none;cursor:grab;position:relative}
+#keep{border:3px dashed #8a5a36;background:transparent}
+#keep small{position:absolute;bottom:2px;font-size:11px}
+.p{display:grid;gap:2px;pointer-events:none}
+.p i{display:grid;place-items:center;font-style:normal;border-radius:4px;width:var(--s);height:var(--s);font-size:calc(var(--s)*.75);line-height:1}
+.p i.e{visibility:hidden}
+#drag{position:fixed;pointer-events:none;z-index:5;left:0;top:0}
+</style>
+<div id="tray"></div>
+<div id="drag"></div>
+<style>
+.row{display:flex;gap:8px}
+button{font:inherit;font-weight:700;border:0;border-radius:10px;padding:10px 16px;background:#4c7a34;color:#fff}
+p.how{width:var(--w);font-size:13px;text-align:center}
+#over{position:fixed;inset:0;background:#3d2b1ccc;display:none;place-items:center;z-index:9}
+#over div{background:#f3ead7;border-radius:16px;padding:24px;text-align:center;display:grid;gap:12px;width:80vw;max-width:300px}
+</style>
+<div class="row"><button id="new">Новая игра</button></div>
+<p class="how">Тяните фигуры на поле. Полный ряд или столбец = урожай. Неудобную фигуру отложите в корзину. Золотое семя в урожае даёт +50.</p>
+<div id="over" role="dialog"><div><h2 id="ot"></h2><p id="op"></p><button id="yes">Играть заново</button><button id="no">Назад</button></div></div>
+<script>
+const N=8, KEY='gryadki1';
+const VEG=['🥕','🍅','🥒','🍆','🌽','🥬'];
+const BASE=[["1"],["11"],["111"],["1111"],["11111"],["11","11"],["111","111"],["111","111","111"],["10","11"],["100","111"],["100","100","111"],["111","010"],["110","011"]];
+const rot=s=>[...s[0]].map((_,x)=>s.map(r=>r[x]).reverse().join(''));
+const SHAPES=BASE.map(s=>{const v=new Map();for(let i=0;i<4;i++){v.set(s.join('/'),s);s=rot(s);v.set(s.map(r=>[...r].reverse().join('')).join('/'),s.map(r=>[...r].reverse().join('')))}return [...v.values()]});
+const $=id=>document.getElementById(id);
+const rnd=n=>Math.random()*n|0;
+let st, best=0, drag=null;
+
+const cells=p=>p.s.flatMap((r,y)=>[...r].flatMap((c,x)=>c==='1'?[[x,y]]:[]));
+const fits=(p,x,y)=>cells(p).every(([a,b])=>{const X=x+a,Y=y+b;return X>=0&&Y>=0&&X<N&&Y<N&&!st.b[Y][X]});
+const anyFit=p=>{for(let y=0;y<N;y++)for(let x=0;x<N;x++)if(fits(p,x,y))return true;return false};
+const piece=()=>{const g=SHAPES[rnd(SHAPES.length)];return{s:g[rnd(g.length)],v:VEG[rnd(VEG.length)]}};
+function deal(){
+  for(let i=0;i<60;i++){st.hand=[piece(),piece(),piece()];if(st.hand.some(anyFit))return}
+  st.hand[0]={s:["1"],v:VEG[0]};
+}
+const isOver=()=>{const h=st.hand.filter(Boolean);return ![...h,st.keep].filter(Boolean).some(anyFit)&&!(!st.keep&&h.length===1)};
+function fresh(){st={b:Array.from({length:N},()=>Array(N).fill(null)),hand:[],keep:null,score:0,combo:0,miss:0,gold:null};deal();save();draw()}
+function save(){try{localStorage.setItem(KEY,JSON.stringify({st,best}))}catch(e){}}
+
+function lines(b){
+  const out=new Set();
+  for(let i=0;i<N;i++){
+    if(b[i].every(Boolean))for(let x=0;x<N;x++)out.add(i*N+x);
+    if(b.every(r=>r[i]))for(let y=0;y<N;y++)out.add(y*N+i);
+  }
+  return out;
+}
+function place(from,x,y){
+  const p=from==='k'?st.keep:st.hand[from];
+  cells(p).forEach(([a,b])=>st.b[y+b][x+a]=p.v);
+  if(from==='k')st.keep=null;else st.hand[from]=null;
+  st.score+=cells(p).length;
+  const done=lines(st.b);
+  let text='';
+  if(done.size){
+    let n=0;
+    for(let i=0;i<N;i++){n+=st.b[i].every(Boolean);n+=st.b.every(r=>r[i])}
+    st.combo++;st.miss=0;
+    let pts=n*n*10+(st.combo-1)*10;
+    if(st.gold!==null&&done.has(st.gold)){pts+=50;st.gold=null;text='Золотое семя! '}
+    done.forEach(k=>st.b[k/N|0][k%N]=null);
+    if(st.b.every(r=>r.every(c=>!c))){pts+=200;text+='Всё поле чистое! '}
+    st.score+=pts;
+    text+='Урожай +'+pts+(st.combo>1?' · комбо ×'+st.combo:'');
+  }else if(++st.miss>=3)st.combo=0;
+  if(st.gold===null&&rnd(8)===0){
+    const free=[];st.b.forEach((r,Y)=>r.forEach((c,X)=>{if(!c)free.push(Y*N+X)}));
+    if(free.length)st.gold=free[rnd(free.length)];
+  }
+  if(st.hand.every(h=>!h))deal();
+  $('msg').textContent=text;
+  finish(done);
+}
+function stash(i){
+  const t=st.keep;st.keep=st.hand[i];st.hand[i]=t;
+  if(st.hand.every(h=>!h))deal();
+  finish(new Set());
+}
+function finish(done){
+  best=Math.max(best,st.score);save();draw();
+  done.forEach(k=>$('board').children[k].classList.add('pop'));
+  if(isOver())ask('Поле заросло!','Ваш счёт: '+st.score,false);
+  else if(![...st.hand,st.keep].filter(Boolean).some(anyFit))$('msg').textContent='Нет места: отложите фигуру в корзину';
+}
+
+function shapeHTML(p,size){
+  return `<div class="p" style="--s:${size};grid-template-columns:repeat(${p.s[0].length},var(--s))">`+
+    p.s.join('').split('').map(c=>c==='1'?`<i>${p.v}</i>`:'<i class="e"></i>').join('')+'</div>';
+}
+function draw(){
+  [...$('board').children].forEach((el,k)=>{
+    const v=st.b[k/N|0][k%N];
+    el.className='c'+(v?' f':'')+(st.gold===k?' g':'');
+    el.textContent=v||(st.gold===k?'✨':'');
+  });
+  const mini=p=>p?shapeHTML(p,'calc(var(--w)/23)'):'';
+  [...st.hand,st.keep].forEach((p,i)=>$('tray').children[i].innerHTML=mini(p)+(i===3?'<small>корзина</small>':''));
+  $('score').textContent=st.score;$('best').textContent=best;
+}
+
+function target(e){
+  const r=$('board').getBoundingClientRect(), step=(r.width-9)/N, p=drag.p;
+  const w=p.s[0].length*step, h=p.s.length*step;
+  const left=e.clientX-w/2, top=e.clientY-h-(e.pointerType==='mouse'?-h/2:50);
+  $('drag').style.transform=`translate(${left}px,${top}px)`;
+  const x=Math.round((left-r.left-6)/step), y=Math.round((top-r.top-6)/step);
+  return fits(p,x,y)?[x,y]:null;
+}
+function preview(pos){
+  draw();
+  if(drag)$('tray').children[drag.i].style.opacity=.3;
+  if(!pos)return;
+  const b=st.b.map(r=>[...r]);
+  cells(drag.p).forEach(([a,c])=>{b[pos[1]+c][pos[0]+a]=drag.p.v;const el=$('board').children[(pos[1]+c)*N+pos[0]+a];el.classList.add('ghost');el.textContent=drag.p.v});
+  lines(b).forEach(k=>$('board').children[k].classList.add('will'));
+}
+const overKeep=e=>{const r=$('keep').getBoundingClientRect();return e.clientX>r.left&&e.clientX<r.right&&e.clientY>r.top&&e.clientY<r.bottom};
+function stop(){if(!drag)return;$('tray').children[drag.i].style.opacity=1;drag=null;$('drag').innerHTML='';draw()}
+
+for(let i=0;i<N*N;i++)$('board').appendChild(document.createElement('div'));
+for(let i=0;i<4;i++){
+  const s=document.createElement('div');s.className='slot';if(i===3)s.id='keep';
+  s.onpointerdown=e=>{
+    const p=i===3?st.keep:st.hand[i];
+    if(!p||drag)return;
+    e.preventDefault();
+    drag={i,p,id:e.pointerId};
+    $('drag').innerHTML=shapeHTML(p,'calc((var(--w) - 33px)/8)');
+    $('drag').firstChild.style.gap='3px';
+    target(e);preview(null);
+  };
+  $('tray').appendChild(s);
+}
+addEventListener('pointermove',e=>{if(drag&&e.pointerId===drag.id)preview(target(e))});
+addEventListener('pointerup',e=>{
+  if(!drag||e.pointerId!==drag.id)return;
+  const i=drag.i, toKeep=overKeep(e), pos=target(e);
+  stop();
+  if(toKeep){if(i!==3)stash(i)}
+  else if(pos)place(i===3?'k':i,pos[0],pos[1]);
+});
+addEventListener('pointercancel',stop);
+document.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
+
+function ask(title,text,cancel){$('ot').textContent=title;$('op').textContent=text;$('no').style.display=cancel?'':'none';$('over').style.display='grid'}
+$('new').onclick=()=>ask('Начать заново?','Текущая партия пропадёт.',true);
+$('yes').onclick=()=>{$('over').style.display='none';$('msg').textContent='';fresh()};
+$('no').onclick=()=>$('over').style.display='none';
+
+function start(hot){
+  let data=hot&&hot.st?hot:null;
+  if(!data)try{data=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+  if(data&&data.st){st=data.st;best=data.best||0;draw();if(isOver())ask('Поле заросло!','Ваш счёт: '+st.score,false)}else fresh();
+}
+window.claude?.hot?.snapshot(()=>({st,best}));
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+</script>
+</body></html>
