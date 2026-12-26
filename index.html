@@ -12,13 +12,13 @@ body{background:#f3ead7;color:#3d2b1c;font-family:ui-rounded,system-ui,sans-seri
 </style></head><body>
 <style>
 header{width:var(--w);display:flex;justify-content:space-between;align-items:center}
-:root{--w:min(94vw,440px,58dvh)}
+:root{--w:min(94vw,440px,49dvh)}
 h1{font-size:26px;color:#4c7a34}
 .sc{text-align:right;font-size:13px}.sc b{font-size:26px;display:block}
 </style>
 <header><h1>🌱 Грядки</h1><div class="sc"><b id="score">0</b>рекорд <span id="best">0</span></div></header>
 <style>
-#board{width:var(--w);aspect-ratio:1;display:grid;grid-template:repeat(8,1fr)/repeat(8,1fr);gap:3px;padding:6px;background:#8a5a36;border-radius:14px}
+#board{width:var(--w);aspect-ratio:1;display:grid;grid-template:repeat(8,minmax(0,1fr))/repeat(8,minmax(0,1fr));gap:3px;padding:6px;background:#8a5a36;border-radius:14px}
 .c{background:#a8754c;border-radius:6px;display:grid;place-items:center;font-size:calc(var(--w)/13);line-height:1;overflow:hidden}
 .c.f,.p i{background:#cfe3a4}
 .c.g{background:#ffd84a!important}
@@ -26,8 +26,11 @@ h1{font-size:26px;color:#4c7a34}
 .c.will{background:#fff3b0!important}
 .c.pop{animation:pop .4s}
 @keyframes pop{from{background:#fff;transform:scale(1.25)}}
+.c.aim{outline:3px dashed #b4541d;outline-offset:-3px}
+#keep.on{background:#ffd84a55}
 #msg{height:20px;font-weight:700;color:#b4541d}
 </style>
+<div id="order"></div>
 <div id="board"></div>
 <div id="msg" aria-live="polite"></div>
 <style>
@@ -38,19 +41,22 @@ h1{font-size:26px;color:#4c7a34}
 .p{display:grid;gap:2px;pointer-events:none}
 .p i{display:grid;place-items:center;font-style:normal;border-radius:4px;width:var(--s);height:var(--s);font-size:calc(var(--s)*.75);line-height:1}
 .p i.e{visibility:hidden}
-#drag{position:fixed;pointer-events:none;z-index:5;left:0;top:0}
+#drag{position:fixed;pointer-events:none;z-index:5;left:0;top:0;will-change:transform}
 </style>
 <div id="tray"></div>
 <div id="drag"></div>
 <style>
 .row{display:flex;gap:8px}
+button:disabled{opacity:.4}
+.row{flex-wrap:wrap;justify-content:center}.row button{padding:9px 12px;touch-action:manipulation}
+#order{font-size:14px;font-weight:700}
 button{font:inherit;font-weight:700;border:0;border-radius:10px;padding:10px 16px;background:#4c7a34;color:#fff}
 p.how{width:var(--w);font-size:13px;text-align:center}
 #over{position:fixed;inset:0;background:#3d2b1ccc;display:none;place-items:center;z-index:9}
 #over div{background:#f3ead7;border-radius:16px;padding:24px;text-align:center;display:grid;gap:12px;width:80vw;max-width:300px}
 </style>
-<div class="row"><button id="new">Новая игра</button></div>
-<p class="how">Тяните фигуры на поле. Полный ряд или столбец = урожай. Неудобную фигуру отложите в корзину. Золотое семя в урожае даёт +50.</p>
+<div class="row"><button id="undo"></button><button id="shovel"></button><button id="swap"></button><button id="sound" aria-label="Звук"></button><button id="new">Новая</button></div>
+<p class="how">Тяните фигуры на поле. Полный ряд или столбец = урожай. Неудобную фигуру отложите в корзину. Золотое семя даёт +50. Выполняйте заказы и получайте бонусы: ↩ отмена, ⛏ убрать клетку, 🔄 новые фигуры.</p>
 <div id="over" role="dialog"><div><h2 id="ot"></h2><p id="op"></p><button id="yes">Играть заново</button><button id="no">Назад</button></div></div>
 <script>
 const N=8, KEY='gryadki1';
@@ -60,7 +66,16 @@ const rot=s=>[...s[0]].map((_,x)=>s.map(r=>r[x]).reverse().join(''));
 const SHAPES=BASE.map(s=>{const v=new Map();for(let i=0;i<4;i++){v.set(s.join('/'),s);s=rot(s);v.set(s.map(r=>[...r].reverse().join('')).join('/'),s.map(r=>[...r].reverse().join('')))}return [...v.values()]});
 const $=id=>document.getElementById(id);
 const rnd=n=>Math.random()*n|0;
-let st, best=0, drag=null;
+let st, best=0, drag=null, prev=null, digging=false, sound=true, ac=null;
+const order=()=>({v:VEG[rnd(VEG.length)],need:6+rnd(7),got:0});
+const upgrade=()=>{st.tools??={undo:1,shovel:1,swap:1};st.order??=order()};
+const snap=()=>{prev=JSON.stringify(st)};
+function beep(f,d=.12){
+  if(!sound)return;
+  try{ac??=new(window.AudioContext||window.webkitAudioContext)();ac.resume();
+    const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.type='triangle';o.frequency.value=f;
+    g.gain.setValueAtTime(.15,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(ac.destination);o.start();o.stop(t+d)}catch(e){}
+}
 
 const cells=p=>p.s.flatMap((r,y)=>[...r].flatMap((c,x)=>c==='1'?[[x,y]]:[]));
 const fits=(p,x,y)=>cells(p).every(([a,b])=>{const X=x+a,Y=y+b;return X>=0&&Y>=0&&X<N&&Y<N&&!st.b[Y][X]});
@@ -71,7 +86,7 @@ function deal(){
   st.hand[0]={s:["1"],v:VEG[0]};
 }
 const isOver=()=>{const h=st.hand.filter(Boolean);return ![...h,st.keep].filter(Boolean).some(anyFit)&&!(!st.keep&&h.length===1)};
-function fresh(){st={b:Array.from({length:N},()=>Array(N).fill(null)),hand:[],keep:null,score:0,combo:0,miss:0,gold:null};deal();save();draw()}
+function fresh(){st={b:Array.from({length:N},()=>Array(N).fill(null)),hand:[],keep:null,score:0,combo:0,miss:0,gold:null};prev=null;digging=false;upgrade();deal();save();draw()}
 function save(){try{localStorage.setItem(KEY,JSON.stringify({st,best}))}catch(e){}}
 
 function lines(b){
@@ -84,6 +99,7 @@ function lines(b){
 }
 function place(from,x,y){
   const p=from==='k'?st.keep:st.hand[from];
+  snap();
   cells(p).forEach(([a,b])=>st.b[y+b][x+a]=p.v);
   if(from==='k')st.keep=null;else st.hand[from]=null;
   st.score+=cells(p).length;
@@ -95,7 +111,12 @@ function place(from,x,y){
     st.combo++;st.miss=0;
     let pts=n*n*10+(st.combo-1)*10;
     if(st.gold!==null&&done.has(st.gold)){pts+=50;st.gold=null;text='Золотое семя! '}
-    done.forEach(k=>st.b[k/N|0][k%N]=null);
+    const o=st.order;
+    done.forEach(k=>{if(st.b[k/N|0][k%N]===o.v)o.got++;st.b[k/N|0][k%N]=null});
+    if(o.got>=o.need){
+      const t=['undo','shovel','swap'][rnd(3)];st.tools[t]++;pts+=100;
+      text+='Заказ готов! +'+{undo:'↩',shovel:'⛏',swap:'🔄'}[t]+' ';st.order=order();
+    }
     if(st.b.every(r=>r.every(c=>!c))){pts+=200;text+='Всё поле чистое! '}
     st.score+=pts;
     text+='Урожай +'+pts+(st.combo>1?' · комбо ×'+st.combo:'');
@@ -106,9 +127,11 @@ function place(from,x,y){
   }
   if(st.hand.every(h=>!h))deal();
   $('msg').textContent=text;
+  beep(done.size?660+Math.min(st.combo,6)*110:300,done.size?.3:.08);
   finish(done);
 }
 function stash(i){
+  snap();
   const t=st.keep;st.keep=st.hand[i];st.hand[i]=t;
   if(st.hand.every(h=>!h))deal();
   finish(new Set());
@@ -116,67 +139,111 @@ function stash(i){
 function finish(done){
   best=Math.max(best,st.score);save();draw();
   done.forEach(k=>$('board').children[k].classList.add('pop'));
-  if(isOver())ask('Поле заросло!','Ваш счёт: '+st.score,false);
-  else if(![...st.hand,st.keep].filter(Boolean).some(anyFit))$('msg').textContent='Нет места: отложите фигуру в корзину';
+  check();
+}
+function check(){
+  if(!isOver())return;
+  const t=st.tools;
+  if(t.shovel||t.swap||(t.undo&&prev))$('msg').textContent='Нет места: используйте бонус ⛏ 🔄 ↩';
+  else ask('Поле заросло!','Ваш счёт: '+st.score,false);
 }
 
 function shapeHTML(p,size){
   return `<div class="p" style="--s:${size};grid-template-columns:repeat(${p.s[0].length},var(--s))">`+
     p.s.join('').split('').map(c=>c==='1'?`<i>${p.v}</i>`:'<i class="e"></i>').join('')+'</div>';
 }
+let shown=[];
+function paint(k,cls,text){
+  const key=cls+'|'+text;
+  if(shown[k]===key)return;
+  shown[k]=key;const el=$('board').children[k];el.className=cls;el.textContent=text;
+}
+function drawBoard(pos){
+  let b=st.b;const ghost=new Set();let will=new Set();
+  if(pos){
+    b=b.map(r=>[...r]);
+    cells(drag.p).forEach(([a,c])=>{b[pos[1]+c][pos[0]+a]=drag.p.v;ghost.add((pos[1]+c)*N+pos[0]+a)});
+    will=lines(b);
+  }
+  for(let k=0;k<N*N;k++){
+    const v=b[k/N|0][k%N];
+    paint(k,'c'+(ghost.has(k)?' ghost':v?' f':'')+(st.gold===k?' g':'')+(will.has(k)?' will':'')+(digging&&v?' aim':''),v||(st.gold===k?'✨':''));
+  }
+}
 function draw(){
-  [...$('board').children].forEach((el,k)=>{
-    const v=st.b[k/N|0][k%N];
-    el.className='c'+(v?' f':'')+(st.gold===k?' g':'');
-    el.textContent=v||(st.gold===k?'✨':'');
-  });
+  shown=[];drawBoard(null);
   const mini=p=>p?shapeHTML(p,'calc(var(--w)/23)'):'';
-  [...st.hand,st.keep].forEach((p,i)=>$('tray').children[i].innerHTML=mini(p)+(i===3?'<small>корзина</small>':''));
+  [...st.hand,st.keep].forEach((p,i)=>{const el=$('tray').children[i];el.style.opacity=1;el.innerHTML=mini(p)+(i===3?'<small>корзина</small>':'')});
   $('score').textContent=st.score;$('best').textContent=best;
+  const o=st.order, t=st.tools;
+  $('order').textContent=`Заказ: ${o.v} ${o.got}/${o.need} → +100 и бонус`;
+  $('undo').textContent='↩ '+t.undo;$('undo').disabled=!t.undo||!prev;
+  $('shovel').textContent=(digging?'✖ ':'⛏ ')+t.shovel;$('shovel').disabled=!t.shovel;
+  $('swap').textContent='🔄 '+t.swap;$('swap').disabled=!t.swap;
+  $('sound').textContent=sound?'🔊':'🔇';
 }
 
-function target(e){
-  const r=$('board').getBoundingClientRect(), step=(r.width-9)/N, p=drag.p;
+// размеры измеряются один раз в начале перетаскивания, поле меняется только при смене клетки
+function move(e){
+  const {r,kr,p}=drag, step=(r.width-9)/N;
   const w=p.s[0].length*step, h=p.s.length*step;
   const left=e.clientX-w/2, top=e.clientY-h-(e.pointerType==='mouse'?-h/2:50);
-  $('drag').style.transform=`translate(${left}px,${top}px)`;
+  $('drag').style.transform=`translate3d(${left}px,${top}px,0)`;
   const x=Math.round((left-r.left-6)/step), y=Math.round((top-r.top-6)/step);
-  return fits(p,x,y)?[x,y]:null;
+  // место на поле важнее корзины
+  const pos=fits(p,x,y)?[x,y]:null;
+  const keep=!pos&&drag.i!==3&&e.clientX>kr.left&&e.clientX<kr.right&&e.clientY>kr.top&&e.clientY<kr.bottom;
+  const key=String(pos)+keep;
+  if(key!==drag.key){drag.key=key;$('keep').classList.toggle('on',keep);drawBoard(pos)}
+  drag.pos=pos;drag.keep=keep;
 }
-function preview(pos){
-  draw();
-  if(drag)$('tray').children[drag.i].style.opacity=.3;
-  if(!pos)return;
-  const b=st.b.map(r=>[...r]);
-  cells(drag.p).forEach(([a,c])=>{b[pos[1]+c][pos[0]+a]=drag.p.v;const el=$('board').children[(pos[1]+c)*N+pos[0]+a];el.classList.add('ghost');el.textContent=drag.p.v});
-  lines(b).forEach(k=>$('board').children[k].classList.add('will'));
+function stop(){
+  if(!drag)return;
+  $('tray').children[drag.i].style.opacity=1;$('keep').classList.remove('on');$('drag').innerHTML='';
+  drag=null;drawBoard(null);
 }
-const overKeep=e=>{const r=$('keep').getBoundingClientRect();return e.clientX>r.left&&e.clientX<r.right&&e.clientY>r.top&&e.clientY<r.bottom};
-function stop(){if(!drag)return;$('tray').children[drag.i].style.opacity=1;drag=null;$('drag').innerHTML='';draw()}
 
-for(let i=0;i<N*N;i++)$('board').appendChild(document.createElement('div'));
+for(let i=0;i<N*N;i++){
+  const c=document.createElement('div');
+  c.onpointerdown=()=>{
+    if(!digging||!st.b[i/N|0][i%N])return;
+    snap();st.b[i/N|0][i%N]=null;st.tools.shovel--;digging=false;$('msg').textContent='';beep(200);finish(new Set());
+  };
+  $('board').appendChild(c);
+}
 for(let i=0;i<4;i++){
   const s=document.createElement('div');s.className='slot';if(i===3)s.id='keep';
   s.onpointerdown=e=>{
+    if(!e.isPrimary)return;
+    stop(); // на случай, если iOS потеряла прошлое касание
     const p=i===3?st.keep:st.hand[i];
-    if(!p||drag)return;
-    e.preventDefault();
-    drag={i,p,id:e.pointerId};
+    if(!p)return;
+    e.preventDefault();digging=false;
+    drag={i,p,id:e.pointerId,r:$('board').getBoundingClientRect(),kr:$('keep').getBoundingClientRect()};
     $('drag').innerHTML=shapeHTML(p,'calc((var(--w) - 33px)/8)');
     $('drag').firstChild.style.gap='3px';
-    target(e);preview(null);
+    s.style.opacity=.3;move(e);
   };
   $('tray').appendChild(s);
 }
-addEventListener('pointermove',e=>{if(drag&&e.pointerId===drag.id)preview(target(e))});
+addEventListener('pointermove',e=>{if(drag&&e.pointerId===drag.id)move(e)},{passive:true});
 addEventListener('pointerup',e=>{
   if(!drag||e.pointerId!==drag.id)return;
-  const i=drag.i, toKeep=overKeep(e), pos=target(e);
+  move(e);
+  const {i,pos,keep}=drag;
   stop();
-  if(toKeep){if(i!==3)stash(i)}
-  else if(pos)place(i===3?'k':i,pos[0],pos[1]);
+  if(pos)place(i===3?'k':i,pos[0],pos[1]);
+  else if(keep){stash(i);beep(400)}
 });
 addEventListener('pointercancel',stop);
+addEventListener('blur',stop);
+$('undo').onclick=()=>{
+  if(!prev||!st.tools.undo)return;
+  const left=st.tools.undo-1;st=JSON.parse(prev);st.tools.undo=left;prev=null;digging=false;$('msg').textContent='Ход отменён';save();draw();
+};
+$('shovel').onclick=()=>{digging=!digging;$('msg').textContent=digging?'Нажмите на овощ, чтобы убрать':'';draw()};
+$('swap').onclick=()=>{if(!st.tools.swap)return;snap();st.tools.swap--;digging=false;$('msg').textContent='';deal();beep(500);finish(new Set())};
+$('sound').onclick=()=>{sound=!sound;draw()};
 document.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
 
 function ask(title,text,cancel){$('ot').textContent=title;$('op').textContent=text;$('no').style.display=cancel?'':'none';$('over').style.display='grid'}
@@ -187,8 +254,9 @@ $('no').onclick=()=>$('over').style.display='none';
 function start(hot){
   let data=hot&&hot.st?hot:null;
   if(!data)try{data=JSON.parse(localStorage.getItem(KEY))}catch(e){}
-  if(data&&data.st){st=data.st;best=data.best||0;draw();if(isOver())ask('Поле заросло!','Ваш счёт: '+st.score,false)}else fresh();
+  if(data&&data.st){st=data.st;best=data.best||0;upgrade();draw();check()}else fresh();
 }
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 window.claude?.hot?.snapshot(()=>({st,best}));
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 </script>
