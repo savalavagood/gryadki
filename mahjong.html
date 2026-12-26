@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<title>Овощной маджонг</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+body{background:#2f5d46;color:#fff;font-family:ui-rounded,system-ui,sans-serif;height:100dvh;overflow:hidden;display:flex;flex-direction:column;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top) + 8px) 8px calc(env(safe-area-inset-bottom) + 8px);touch-action:manipulation}
+header,.bar{width:100%;max-width:560px;display:flex;justify-content:space-between;align-items:center;gap:6px}
+h1{font-size:19px;flex:1}
+button,a.btn{font:inherit;font-weight:700;border:0;border-radius:10px;padding:9px 11px;background:#f3ead7;color:#3d2b1c;text-decoration:none;touch-action:manipulation}
+button:disabled{opacity:.4}
+.bar{justify-content:center}
+#info{font-size:14px;justify-content:space-between}
+#area{flex:1;width:100%;max-width:560px;position:relative;min-height:0}
+.t{position:absolute;display:grid;place-items:center;background:#fdf6e3;border:1px solid #b9a67c;border-radius:6px;box-shadow:3px 4px 0 #a8905c,4px 6px 6px #0006;line-height:1;cursor:pointer}
+.t.lock{background:#c9c0a8}
+.t.up{border:2px solid #8a5a36}
+.t.sel{background:#ffd84a}
+.t.hint{background:#9fe07a}
+#over{position:fixed;inset:0;background:#000a;display:none;place-items:center;z-index:999}
+#over div{background:#f3ead7;color:#3d2b1c;border-radius:16px;padding:22px;text-align:center;display:grid;gap:10px;width:82vw;max-width:300px}
+#over button{background:#4c7a34;color:#fff}
+</style></head><body>
+<header><a class="btn" href="./" aria-label="К Грядкам">🌱</a><h1>Овощной маджонг</h1><button id="music" aria-label="Музыка">🎵</button></header>
+<div class="bar" id="info"><span id="level"></span><span id="left"></span><span id="time"></span></div>
+<div id="area"></div>
+<div class="bar"><button id="hint"></button><button id="shuffle"></button><button id="undo">↩ Назад</button><button id="restart">Заново</button></div>
+<div id="over" role="dialog"><div><h2 id="ot"></h2><p id="op"></p><button id="a"></button><button id="b"></button></div></div>
+<script>
+const $=id=>document.getElementById(id), KEY='mahjong1';
+const FOOD=['🍎','🍐','🍊','🍋','🍌','🍉','🍇','🍓','🍒','🥝','🍍','🥕','🌽','🍆','🥦','🍄','🧅','🥑'];
+// слой, ширина, высота, сдвиг x и y (в половинках плитки)
+const rect=(z,w,h,x,y)=>Array.from({length:w*h},(_,i)=>({z,x:x+(i%w)*2,y:y+(i/w|0)*2}));
+const LEVELS=[
+  ['Грядка',[...rect(0,6,6,0,0),...rect(1,4,4,2,2)]],
+  ['Теплица',[...rect(0,7,8,0,0),...rect(1,5,6,2,2),...rect(2,3,4,4,4)]],
+  ['Четыре клумбы',[...rect(0,8,8,0,0),...[[0,0],[10,0],[0,10],[10,10]].flatMap(([x,y])=>[...rect(1,3,3,x,y),...rect(2,2,2,x+1,y+1)])]],
+  ['Пирамида',[...rect(0,8,8,0,0),...rect(1,6,6,2,2),...rect(2,4,4,4,4),...rect(3,2,2,6,6)]]
+];
+let st, sel=null, hintIds=[], best={}, busy=false;
+const rnd=n=>Math.random()*n|0;
+const mix=a=>{for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+const isFree=(t,list)=>{
+  let l=false,r=false;
+  for(const o of list){
+    if(o===t||Math.abs(o.y-t.y)>=2)continue;
+    if(o.z>t.z&&Math.abs(o.x-t.x)<2)return false;
+    if(o.z===t.z){if(o.x===t.x-2)l=true;if(o.x===t.x+2)r=true}
+  }
+  return !(l&&r);
+};
+// раздаём пары «задом наперёд», поэтому расклад всегда можно разобрать
+function deal(tiles,pairs){
+  for(let n=0;n<300;n++){
+    let rest=[...tiles];const bag=mix([...pairs]);
+    while(rest.length){
+      const free=mix(rest.filter(t=>isFree(t,rest)));
+      if(free.length<2)break;
+      const f=bag.pop();free[0].f=free[1].f=f;
+      rest=rest.filter(t=>t!==free[0]&&t!==free[1]);
+    }
+    if(!rest.length)return true;
+  }
+  return false;
+}
+const alive=()=>st.tiles.filter(t=>!t.gone);
+function moves(){
+  const a=alive(),free=a.filter(t=>isFree(t,a));
+  for(let i=0;i<free.length;i++)for(let j=i+1;j<free.length;j++)if(free[i].f===free[j].f)return[free[i],free[j]];
+  return null;
+}
+function start(level){
+  const tiles=LEVELS[level%4][1].map((p,id)=>({...p,id,gone:false}));
+  const offset=rnd(FOOD.length);
+  deal(tiles,Array.from({length:tiles.length/2},(_,i)=>FOOD[(i+offset)%FOOD.length]));
+  st={level,tiles,history:[],time:0,hints:3,shuffles:3};
+  sel=null;hintIds=[];$('over').style.display='none';save();draw();
+}
+function save(){try{localStorage.setItem(KEY,JSON.stringify({st,best}))}catch(e){}}
+function draw(){
+  const area=$('area'),all=st.tiles;
+  const cols=Math.max(...all.map(t=>t.x))+2, rows=Math.max(...all.map(t=>t.y))+2;
+  const w=Math.min((area.clientWidth-22)/(cols/2),(area.clientHeight-28)/(rows/2)/1.2,58), h=w*1.2;
+  const ox=(area.clientWidth-cols/2*w)/2, oy=(area.clientHeight-rows/2*h)/2;
+  const a=alive();
+  area.textContent='';
+  for(const t of a){
+    const el=document.createElement('div');
+    el.className='t'+(isFree(t,a)?'':' lock')+(t.z?' up':'')+(sel===t.id?' sel':'')+(hintIds.includes(t.id)?' hint':'');
+    el.style.cssText=`left:${ox+t.x/2*w+t.z*6}px;top:${oy+t.y/2*h-t.z*7}px;width:${w-2}px;height:${h-2}px;font-size:${w*.66}px;z-index:${t.z*100+t.y+t.x}`;
+    el.textContent=t.f;
+    el.onpointerdown=()=>pick(t);
+    area.appendChild(el);
+  }
+  $('level').textContent=`Уровень ${st.level+1}: ${LEVELS[st.level%4][0]}`;
+  $('left').textContent='Плиток: '+a.length;
+  $('hint').textContent='💡 '+st.hints;$('hint').disabled=!st.hints;
+  $('shuffle').textContent='🔀 '+st.shuffles;$('shuffle').disabled=!st.shuffles;
+  $('undo').disabled=!st.history.length;
+  clockText();
+}
+const fmt=s=>(s/60|0)+':'+String(s%60).padStart(2,'0');
+function clockText(){$('time').textContent='⏱ '+fmt(st.time)}
+function ask(title,text,a,fa,b,fb){
+  $('ot').textContent=title;$('op').textContent=text;$('over').style.display='grid';
+  $('a').textContent=a;$('a').onclick=()=>{$('over').style.display='none';fa()};
+  $('b').textContent=b;$('b').onclick=()=>{$('over').style.display='none';fb()};
+}
+function check(){
+  if(!alive().length){
+    const i=st.level%4,t=st.time;if(!best[i]||t<best[i])best[i]=t;save();
+    ask('Урожай собран! 🎉',`Время ${fmt(t)}, лучшее ${fmt(best[i])}`,'Следующий уровень',()=>start(st.level+1),'Переиграть',()=>start(st.level));
+  }else if(!moves()){
+    if(st.shuffles)ask('Пар не осталось','Перемешайте плитки или вернитесь на ход.','🔀 Перемешать',shuffle,'↩ Назад',undo);
+    else ask('Пар не осталось','Перемешивания закончились.','↩ Назад',undo,'Заново',()=>start(st.level));
+  }
+}
+function pick(t){
+  const a=alive();
+  if(t.gone||!isFree(t,a))return;
+  const other=st.tiles.find(o=>o.id===sel);
+  hintIds=[];
+  if(other&&other!==t&&other.f===t.f){
+    other.gone=t.gone=true;st.history.push([other.id,t.id]);sel=null;save();draw();check();
+  }else{sel=sel===t.id?null:t.id;draw()}
+}
+function undo(){
+  const last=st.history.pop();if(!last)return;
+  st.tiles.forEach(t=>{if(last.includes(t.id))t.gone=false});sel=null;hintIds=[];save();draw();
+}
+function shuffle(){
+  if(!st.shuffles)return;
+  const a=alive(),pool=a.map(t=>t.f).sort(),pairs=pool.filter((_,i)=>i%2===0);
+  if(!deal(a,pairs)){
+    // из этих мест пары не разобрать: раскладываем остаток в один слой
+    a.forEach((t,i)=>{t.z=0;t.x=(i%6)*2;t.y=(i/6|0)*2});
+    deal(a,pairs);
+    st.tiles=a;st.history=[];
+  }
+  st.shuffles--;sel=null;hintIds=[];save();draw();check();
+}
+$('shuffle').onclick=shuffle;
+$('undo').onclick=undo;
+$('hint').onclick=()=>{const m=moves();if(!m||!st.hints)return;st.hints--;hintIds=m.map(t=>t.id);sel=null;save();draw()};
+$('restart').onclick=()=>ask('Начать уровень заново?','Текущий расклад пропадёт.','Да',()=>start(st.level),'Отмена',()=>{});
+addEventListener('resize',draw);
+setInterval(()=>{if(!document.hidden&&$('over').style.display!=='grid'&&alive().length){st.time++;clockText();save()}},1000);
+try{const d=JSON.parse(localStorage.getItem(KEY));st=d.st;best=d.best||{}}catch(e){}
+if(st){draw();check()}else start(0);
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+<script src="music.js"></script>
+</body></html>

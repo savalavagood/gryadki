@@ -13,10 +13,12 @@ body{background:#f3ead7;color:#3d2b1c;font-family:ui-rounded,system-ui,sans-seri
 <style>
 header{width:var(--w);display:flex;justify-content:space-between;align-items:center}
 :root{--w:min(94vw,440px,49dvh)}
-h1{font-size:26px;color:#4c7a34}
+h1{font-size:22px;color:#4c7a34}
+header button,header a{font-size:18px;padding:6px 9px;border-radius:10px;background:#e6d8bb;color:#3d2b1c;text-decoration:none}
+nav{display:flex;gap:4px}
 .sc{text-align:right;font-size:13px}.sc b{font-size:26px;display:block}
 </style>
-<header><h1>🌱 Грядки</h1><div class="sc"><b id="score">0</b>рекорд <span id="best">0</span></div></header>
+<header><h1>🌱 Грядки</h1><nav><a href="mahjong.html" aria-label="Овощной маджонг">🀄</a><button id="awards" aria-label="Достижения">🏅</button><button id="music" aria-label="Музыка">🎵</button></nav><div class="sc"><b id="score">0</b>рекорд <span id="best">0</span></div></header>
 <style>
 #board{width:var(--w);aspect-ratio:1;display:grid;grid-template:repeat(8,minmax(0,1fr))/repeat(8,minmax(0,1fr));gap:3px;padding:6px;background:#8a5a36;border-radius:14px}
 .c{background:#a8754c;border-radius:6px;display:grid;place-items:center;font-size:calc(var(--w)/13);line-height:1;overflow:hidden}
@@ -70,6 +72,10 @@ let st, best=0, drag=null, prev=null, digging=false, sound=true, ac=null;
 const order=()=>({v:VEG[rnd(VEG.length)],need:6+rnd(7),got:0});
 const upgrade=()=>{st.tools??={undo:1,shovel:1,swap:1};st.order??=order()};
 const snap=()=>{prev=JSON.stringify(st)};
+let life={lines:0,combo:0,orders:0,games:0};
+try{Object.assign(life,JSON.parse(localStorage.getItem('gryadki_life')))}catch(e){}
+const keepLife=()=>{try{localStorage.setItem('gryadki_life',JSON.stringify(life))}catch(e){}};
+const AWARDS=[['Первый урожай','собрать ряд',()=>life.lines>=1],['Фермер','собрать 100 рядов',()=>life.lines>=100],['Серия','комбо ×4',()=>life.combo>=4],['Поставщик','выполнить 10 заказов',()=>life.orders>=10],['Трудяга','начать 20 партий',()=>life.games>=20],['Мастер грядок','набрать 1000 очков',()=>best>=1000]];
 function beep(f,d=.12){
   if(!sound)return;
   try{ac??=new(window.AudioContext||window.webkitAudioContext)();ac.resume();
@@ -86,7 +92,7 @@ function deal(){
   st.hand[0]={s:["1"],v:VEG[0]};
 }
 const isOver=()=>{const h=st.hand.filter(Boolean);return ![...h,st.keep].filter(Boolean).some(anyFit)&&!(!st.keep&&h.length===1)};
-function fresh(){st={b:Array.from({length:N},()=>Array(N).fill(null)),hand:[],keep:null,score:0,combo:0,miss:0,gold:null};prev=null;digging=false;upgrade();deal();save();draw()}
+function fresh(){life.games++;keepLife();st={b:Array.from({length:N},()=>Array(N).fill(null)),hand:[],keep:null,score:0,combo:0,miss:0,gold:null};prev=null;digging=false;upgrade();deal();save();draw()}
 function save(){try{localStorage.setItem(KEY,JSON.stringify({st,best}))}catch(e){}}
 
 function lines(b){
@@ -109,11 +115,13 @@ function place(from,x,y){
     let n=0;
     for(let i=0;i<N;i++){n+=st.b[i].every(Boolean);n+=st.b.every(r=>r[i])}
     st.combo++;st.miss=0;
+    life.lines+=n;life.combo=Math.max(life.combo,st.combo);keepLife();
     let pts=n*n*10+(st.combo-1)*10;
     if(st.gold!==null&&done.has(st.gold)){pts+=50;st.gold=null;text='Золотое семя! '}
     const o=st.order;
     done.forEach(k=>{if(st.b[k/N|0][k%N]===o.v)o.got++;st.b[k/N|0][k%N]=null});
     if(o.got>=o.need){
+      life.orders++;keepLife();
       const t=['undo','shovel','swap'][rnd(3)];st.tools[t]++;pts+=100;
       text+='Заказ готов! +'+{undo:'↩',shovel:'⛏',swap:'🔄'}[t]+' ';st.order=order();
     }
@@ -243,10 +251,15 @@ $('undo').onclick=()=>{
 };
 $('shovel').onclick=()=>{digging=!digging;$('msg').textContent=digging?'Нажмите на овощ, чтобы убрать':'';draw()};
 $('swap').onclick=()=>{if(!st.tools.swap)return;snap();st.tools.swap--;digging=false;$('msg').textContent='';deal();beep(500);finish(new Set())};
+$('awards').onclick=()=>{
+  ask('🏅 Достижения','',true);$('yes').style.display='none';
+  $('op').style.whiteSpace='pre-line';
+  $('op').textContent=AWARDS.map(([name,how,ok])=>(ok()?'✅ ':'🔒 ')+name+': '+how).join('\n')+`\n\nРядов: ${life.lines} · заказов: ${life.orders}`;
+};
 $('sound').onclick=()=>{sound=!sound;draw()};
 document.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
 
-function ask(title,text,cancel){$('ot').textContent=title;$('op').textContent=text;$('no').style.display=cancel?'':'none';$('over').style.display='grid'}
+function ask(title,text,cancel){$('yes').style.display='';$('op').style.whiteSpace='';$('ot').textContent=title;$('op').textContent=text;$('no').style.display=cancel?'':'none';$('over').style.display='grid'}
 $('new').onclick=()=>ask('Начать заново?','Текущая партия пропадёт.',true);
 $('yes').onclick=()=>{$('over').style.display='none';$('msg').textContent='';fresh()};
 $('no').onclick=()=>$('over').style.display='none';
@@ -260,4 +273,5 @@ if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceW
 window.claude?.hot?.snapshot(()=>({st,best}));
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 </script>
+<script src="music.js"></script>
 </body></html>

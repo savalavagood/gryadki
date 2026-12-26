@@ -1,4 +1,8 @@
 // сначала сеть (чтобы приходили обновления), без интернета — сохранённая копия
+self.addEventListener('install', e => {
+  e.waitUntil(caches.open('gryadki').then(c => c.addAll(['./', 'index.html', 'mahjong.html', 'music.js'])));
+  self.skipWaiting();
+});
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
   e.respondWith(
