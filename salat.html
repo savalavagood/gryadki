@@ -70,7 +70,7 @@ addEventListener('pointermove',e=>{
   trail.push(p);prev=p;
 });
 addEventListener('pointerup',()=>prev=null);addEventListener('pointercancel',()=>prev=null);
-addEventListener('resize',fit);
+new ResizeObserver(()=>fit()).observe($('area'));
 let last=0;
 function frame(t){const dt=Math.min(.033,(t-last)/1000||0);last=t;if(!paused)step(dt);draw();requestAnimationFrame(frame)}
 fit();start();ask('Салатный шеф','Режьте пальцем только то, что в заказе. Лишнее и червяк 🐛 отнимают сердце.','Начать',start);requestAnimationFrame(frame);

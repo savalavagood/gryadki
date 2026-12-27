@@ -146,7 +146,7 @@ $('shuffle').onclick=shuffle;
 $('undo').onclick=undo;
 $('hint').onclick=()=>{const m=moves();if(!m||!st.hints)return;st.hints--;hintIds=m.map(t=>t.id);sel=null;save();draw()};
 $('restart').onclick=()=>ask('Начать уровень заново?','Текущий расклад пропадёт.','Да',()=>start(st.level),'Отмена',()=>{});
-addEventListener('resize',draw);
+new ResizeObserver(()=>draw()).observe($('area'));
 setInterval(()=>{if(!document.hidden&&!document.body.classList.contains('nav-open')&&$('over').style.display!=='grid'&&alive().length){st.time++;clockText();save()}},1000);
 try{const d=JSON.parse(localStorage.getItem(KEY));st=d.st;best=d.best||{}}catch(e){}
 if(st){draw();check()}else start(0);

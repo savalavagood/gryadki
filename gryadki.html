@@ -14,8 +14,10 @@ body{background:#f3ead7;color:#3d2b1c;font-family:ui-rounded,system-ui,sans-seri
 </style></head><body>
 <style>
 header{width:var(--w);display:flex;justify-content:space-between;align-items:center}
-:root{--w:min(94vw,440px,49dvh)}
-h1{font-size:22px;color:#4c7a34}
+:root{--w:min(94vw,440px,calc((100dvh - 200px)/1.28))}
+h1{font-size:18px;color:#4c7a34;white-space:nowrap;flex:1;margin-left:6px}
+@media (max-width:360px){h1 img{display:none}header button{padding:6px 7px}.sc{font-size:11px}}
+@media (max-height:760px){p.how{display:none}body{gap:8px}}
 header button,header a{font-size:18px;padding:6px 9px;border-radius:10px;background:#e6d8bb;color:#3d2b1c;text-decoration:none}
 nav{display:flex;gap:4px}
 .sc{text-align:right;font-size:13px}.sc b{font-size:26px;display:block}
@@ -52,7 +54,7 @@ nav{display:flex;gap:4px}
 <style>
 .row{display:flex;gap:8px}
 button:disabled{opacity:.4}
-.row{flex-wrap:wrap;justify-content:center}.row button{padding:9px 12px;touch-action:manipulation}
+.row{justify-content:center}.row button{white-space:nowrap;padding:8px 10px;touch-action:manipulation}
 #order{font-size:14px;font-weight:700}
 button{font:inherit;font-weight:700;border:0;border-radius:10px;padding:10px 16px;background:#4c7a34;color:#fff}
 p.how{width:var(--w);font-size:13px;text-align:center}
@@ -307,7 +309,7 @@ $('swap').onclick=()=>{if(!st.tools.swap)return;snap();st.tools.swap--;digging=f
 $('awards').onclick=()=>{
   ask('🏅 Достижения','',true);$('yes').style.display='none';
   $('op').style.whiteSpace='pre-line';
-  $('op').textContent=AWARDS.map(([name,how,ok])=>(ok()?'✅ ':'🔒 ')+name+': '+how).join('\n')+`\n\nРядов: ${life.lines} · заказов: ${life.orders}`;
+  $('op').textContent=AWARDS.map(([name,how,ok])=>(ok()?'✅ ':'🔒 ')+name+': '+how).join('\n')+`\n\nРядов: ${life.lines} · заказов: ${life.orders}\n↩ отмена · ⛏️ убрать клетку · 🔄 новые фигуры`;
 };
 $('sound').onclick=()=>{sound=!sound;draw()};
 let touched=0;

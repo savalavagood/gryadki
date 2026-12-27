@@ -72,7 +72,7 @@ c.onpointerdown=e=>{holding=true;at(e)};
 addEventListener('pointermove',e=>{if(holding)at(e)});
 addEventListener('pointercancel',()=>holding=false);
 addEventListener('pointerup',()=>{if(!holding)return;holding=false;if(wait>0||paused)return;add(aim+Math.random()-.5,34,next);next=rnd(4);wait=.5;beep(200,.06)});
-$('fresh').onclick=start;addEventListener('resize',fit);
+$('fresh').onclick=start;new ResizeObserver(()=>fit()).observe($('area'));
 let last=0,acc=0;
 function frame(t){
   acc+=Math.min(.05,(t-last)/1000||0);last=t;

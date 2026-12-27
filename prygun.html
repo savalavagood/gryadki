@@ -68,7 +68,7 @@ addEventListener('pointermove',e=>{if(drag)target=Math.max(0,Math.min(W,drag.fro
 addEventListener('pointerup',()=>drag=null);addEventListener('pointercancel',()=>drag=null);
 addEventListener('keydown',e=>{if(e.key==='ArrowLeft')keyDir=-1;if(e.key==='ArrowRight')keyDir=1});
 addEventListener('keyup',()=>keyDir=0);
-addEventListener('resize',fit);
+new ResizeObserver(()=>fit()).observe($('area'));
 let last=0;
 function frame(t){const dt=Math.min(.025,(t-last)/1000||0);last=t;if(!paused)step(dt);draw();requestAnimationFrame(frame)}
 fit();start();ask('Прыгучий редис','Он прыгает сам. Ведите пальцем и не упадите. 🍄 подбрасывает выше.','Начать',start);requestAnimationFrame(frame);

@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="mini.css">
-<style>#area{display:flex;flex-wrap:wrap;gap:18px 10px;justify-content:center;align-content:center}.box{width:58px;height:190px;padding:5px;border:4px solid #8a5a36;border-top:0;border-radius:0 0 18px 18px;display:flex;flex-direction:column-reverse;align-items:center;background:#fff8}.box span{font-size:34px;line-height:43px;height:43px}.box.sel{background:#ffd84a88}.box.sel span:last-child{transform:translateY(-12px)}</style></head><body>
+<style>#area{display:grid;gap:14px 8px;justify-content:center;align-content:center}.box{width:var(--b);height:calc(var(--b) * 3.3);padding:3px 0;border:4px solid #8a5a36;border-top:0;border-radius:0 0 18px 18px;display:flex;flex-direction:column-reverse;align-items:center;background:#fff8}.box span{font-size:calc(var(--b) * .58);line-height:calc(var(--b) * .76);height:calc(var(--b) * .76)}.box.sel{background:#ffd84a88}.box.sel span:last-child{transform:translateY(-12px)}</style></head><body>
 <header><button id="navbtn" aria-label="Все игры">☰</button><h1><img src="icon-sortirovka.svg" alt="" width="24" height="24" style="vertical-align:-5px;border-radius:6px"> Разложи урожай</h1><button id="music" aria-label="Музыка">🎵</button></header>
 <div class="line" id="info"></div>
 <div id="area"></div>
@@ -50,6 +50,15 @@ function level(){
   }
   first=copy(boxes);history=[];sel=null;used=false;draw();
 }
+// подбираем число рядов так, чтобы корзины были как можно крупнее и всё помещалось
+function size(){
+  const a=$('area'),W=a.clientWidth,H=a.clientHeight;let best=0,cols=1;
+  for(let r=1;r<=4;r++){
+    const c=Math.ceil(boxes.length/r),b=Math.min(58,(W-(c-1)*8)/c,(H-(r-1)*14-16)/r/3.3);
+    if(b>best){best=b;cols=c}
+  }
+  a.style.setProperty('--b',best+'px');a.style.gridTemplateColumns=`repeat(${cols},var(--b))`;
+}
 function draw(){
   $('area').textContent='';
   boxes.forEach((x,i)=>{
@@ -59,6 +68,7 @@ function draw(){
   });
   $('info').textContent=`Уровень ${save.level} · в каждой корзине только один вид`;
   $('undo').disabled=!history.length;$('more').disabled=used;
+  size();
 }
 function tap(i){
   if(sel===null){if(boxes[i].length)sel=i}
@@ -72,6 +82,7 @@ $('undo').onclick=()=>{if(history.length){boxes=history.pop();sel=null;draw()}};
 $('more').onclick=()=>{used=true;boxes.push([]);history.forEach(h=>h.push([]));draw()};
 $('redo').onclick=()=>{boxes=copy(first);history=[];sel=null;used=false;draw()};
 level();
+new ResizeObserver(()=>size()).observe($('area'));
 </script>
 <script src="music.js"></script>
 <script src="menu.js"></script>
