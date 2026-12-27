@@ -70,9 +70,9 @@ const $=id=>document.getElementById(id);
 const rnd=n=>Math.random()*n|0;
 let st, best=0, drag=null, prev=null, digging=false, sound=true, ac=null;
 const order=()=>({v:VEG[rnd(VEG.length)],need:6+rnd(7),got:0});
-const upgrade=()=>{st.tools??={undo:1,shovel:1,swap:1};st.order??=order()};
+const upgrade=()=>{if(st.ease===undefined)Object.assign(st,newTimer());st.tools??={undo:1,shovel:1,swap:1};st.order??=order()};
 const snap=()=>{prev=JSON.stringify(st)};
-let life={lines:0,combo:0,orders:0,games:0};
+let life={lines:0,combo:0,orders:0,games:0,streak:0};
 try{Object.assign(life,JSON.parse(localStorage.getItem('gryadki_life')))}catch(e){}
 const keepLife=()=>{try{localStorage.setItem('gryadki_life',JSON.stringify(life))}catch(e){}};
 const AWARDS=[['Первый урожай','собрать ряд',()=>life.lines>=1],['Фермер','собрать 100 рядов',()=>life.lines>=100],['Серия','комбо ×4',()=>life.combo>=4],['Поставщик','выполнить 10 заказов',()=>life.orders>=10],['Трудяга','начать 20 партий',()=>life.games>=20],['Мастер грядок','набрать 1000 очков',()=>best>=1000]];
@@ -86,13 +86,50 @@ function beep(f,d=.12){
 const cells=p=>p.s.flatMap((r,y)=>[...r].flatMap((c,x)=>c==='1'?[[x,y]]:[]));
 const fits=(p,x,y)=>cells(p).every(([a,b])=>{const X=x+a,Y=y+b;return X>=0&&Y>=0&&X<N&&Y<N&&!st.b[Y][X]});
 const anyFit=p=>{for(let y=0;y<N;y++)for(let x=0;x<N;x++)if(fits(p,x,y))return true;return false};
-const piece=()=>{const g=SHAPES[rnd(SHAPES.length)];return{s:g[rnd(g.length)],v:VEG[rnd(VEG.length)]}};
+/* Сложность: лёгкое начало (своё случайное время на каждую партию), потом плавный рост */
+// веса типов фигур в порядке BASE: в начале и на максимуме сложности
+const EASY=[5,6,6,4,1,6,2,.3,4,3,1,2,2];
+const HARD=[1,2,3,3,4,3,5,4,3,3,5,5,5];
+const between=(a,b)=>a+rnd(b-a+1);
+function newTimer(){
+  const relief=life.streak>=3; // несколько быстрых проигрышей подряд
+  return{time:0,relief,ease:relief?between(120,180):between(40,60),ended:false};
+}
+const level=()=>Math.min(1,Math.max(0,(st.time-st.ease)/(st.relief?300:180)))*(st.relief?.7:1);
+function piece(){
+  const d=level(), w=EASY.map((e,i)=>e+(HARD[i]-e)*d);
+  let r=Math.random()*w.reduce((a,c)=>a+c,0), i=0;
+  while(i<w.length-1&&(r-=w[i])>=0)i++;
+  const g=SHAPES[i];return{s:g[rnd(g.length)],v:VEG[rnd(VEG.length)]};
+}
+const clears=p=>{
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++)if(fits(p,x,y)){
+    const b=st.b.map(r=>[...r]);cells(p).forEach(([a,c])=>b[y+c][x+a]=1);
+    if(lines(b).size)return true;
+  }
+  return false;
+};
+// фигура, которая помогает собрать ряд (только пока легко)
+function helper(){for(let i=0;i<25;i++){const p=piece();if(clears(p))return p}return null}
 function deal(){
-  for(let i=0;i<60;i++){st.hand=[piece(),piece(),piece()];if(st.hand.some(anyFit))return}
-  st.hand[0]={s:["1"],v:VEG[0]};
+  const d=level();
+  for(let i=0;i<60;i++){
+    st.hand=[piece(),piece(),piece()];
+    // в лёгкой фазе каждая из трёх фигур должна помещаться, дальше хотя бы одна
+    if(d<.35?st.hand.every(anyFit):st.hand.some(anyFit)){
+      if(Math.random()<.6*(1-d/.7)){const h=helper();if(h)st.hand[rnd(3)]=h}
+      return;
+    }
+  }
+  st.hand=[piece(),piece(),{s:["1"],v:VEG[0]}];
+}
+// проигрыш считается «быстрым», если продержались меньше минуты после лёгкой фазы
+function lost(){
+  if(st.ended)return;
+  st.ended=true;life.streak=st.time<st.ease+60?(life.streak||0)+1:0;keepLife();save();
 }
 const isOver=()=>{const h=st.hand.filter(Boolean);return ![...h,st.keep].filter(Boolean).some(anyFit)&&!(!st.keep&&h.length===1)};
-function fresh(){life.games++;keepLife();st={b:Array.from({length:N},()=>Array(N).fill(null)),hand:[],keep:null,score:0,combo:0,miss:0,gold:null};prev=null;digging=false;upgrade();deal();save();draw()}
+function fresh(){life.games++;keepLife();st={b:Array.from({length:N},()=>Array(N).fill(null)),hand:[],keep:null,score:0,combo:0,miss:0,gold:null,...newTimer()};prev=null;digging=false;upgrade();deal();save();draw()}
 function save(){try{localStorage.setItem(KEY,JSON.stringify({st,best}))}catch(e){}}
 
 function lines(b){
@@ -153,7 +190,7 @@ function check(){
   if(!isOver())return;
   const t=st.tools;
   if(t.shovel||t.swap||(t.undo&&prev))$('msg').textContent='Нет места: используйте бонус ⛏ 🔄 ↩';
-  else ask('Поле заросло!','Ваш счёт: '+st.score,false);
+  else{lost();ask('Поле заросло!','Ваш счёт: '+st.score,false)}
 }
 
 function shapeHTML(p,size){
@@ -247,7 +284,7 @@ addEventListener('pointercancel',stop);
 addEventListener('blur',stop);
 $('undo').onclick=()=>{
   if(!prev||!st.tools.undo)return;
-  const left=st.tools.undo-1;st=JSON.parse(prev);st.tools.undo=left;prev=null;digging=false;$('msg').textContent='Ход отменён';save();draw();
+  const left=st.tools.undo-1,time=st.time;st=JSON.parse(prev);st.time=time;st.tools.undo=left;prev=null;digging=false;$('msg').textContent='Ход отменён';save();draw();
 };
 $('shovel').onclick=()=>{digging=!digging;$('msg').textContent=digging?'Нажмите на овощ, чтобы убрать':'';draw()};
 $('swap').onclick=()=>{if(!st.tools.swap)return;snap();st.tools.swap--;digging=false;$('msg').textContent='';deal();beep(500);finish(new Set())};
@@ -257,11 +294,18 @@ $('awards').onclick=()=>{
   $('op').textContent=AWARDS.map(([name,how,ok])=>(ok()?'✅ ':'🔒 ')+name+': '+how).join('\n')+`\n\nРядов: ${life.lines} · заказов: ${life.orders}`;
 };
 $('sound').onclick=()=>{sound=!sound;draw()};
+let touched=0;
+addEventListener('pointerdown',()=>touched=Date.now(),true);
+setInterval(()=>{
+  if(document.hidden||$('over').style.display==='grid'||Date.now()-touched>15000||st.ended)return;
+  st.time++;if(st.time%5===0)save();
+},1000);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
 document.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
 
 function ask(title,text,cancel){$('yes').style.display='';$('op').style.whiteSpace='';$('ot').textContent=title;$('op').textContent=text;$('no').style.display=cancel?'':'none';$('over').style.display='grid'}
 $('new').onclick=()=>ask('Начать заново?','Текущая партия пропадёт.',true);
-$('yes').onclick=()=>{$('over').style.display='none';$('msg').textContent='';fresh()};
+$('yes').onclick=()=>{if(isOver())lost();$('over').style.display='none';$('msg').textContent='';fresh()};
 $('no').onclick=()=>$('over').style.display='none';
 
 function start(hot){
