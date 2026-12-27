@@ -89,13 +89,14 @@ const anyFit=p=>{for(let y=0;y<N;y++)for(let x=0;x<N;x++)if(fits(p,x,y))return t
 /* Сложность: лёгкое начало (своё случайное время на каждую партию), потом плавный рост */
 // веса типов фигур в порядке BASE: в начале и на максимуме сложности
 const EASY=[5,6,6,4,1,6,2,.3,4,3,1,2,2];
-const HARD=[1,2,3,3,4,3,5,4,3,3,5,5,5];
+const HARD=[2,3,4,4,3,4,4,2,3,3,4,4,4];
+const PEAK=1800; // максимальная сложность через 30 минут игры
 const between=(a,b)=>a+rnd(b-a+1);
 function newTimer(){
   const relief=life.streak>=3; // несколько быстрых проигрышей подряд
   return{time:0,relief,ease:relief?between(120,180):between(40,60),ended:false};
 }
-const level=()=>Math.min(1,Math.max(0,(st.time-st.ease)/(st.relief?300:180)))*(st.relief?.7:1);
+const level=()=>Math.min(1,Math.max(0,(st.time-st.ease)/(PEAK-st.ease)))*(st.relief?.7:1);
 function piece(){
   const d=level(), w=EASY.map((e,i)=>e+(HARD[i]-e)*d);
   let r=Math.random()*w.reduce((a,c)=>a+c,0), i=0;
@@ -111,22 +112,35 @@ const clears=p=>{
 };
 // фигура, которая помогает собрать ряд (только пока легко)
 function helper(){for(let i=0;i<25;i++){const p=piece();if(clears(p))return p}return null}
-function deal(){
-  const d=level();
-  for(let i=0;i<60;i++){
-    st.hand=[piece(),piece(),piece()];
-    // в лёгкой фазе каждая из трёх фигур должна помещаться, дальше хотя бы одна
-    if(d<.35?st.hand.every(anyFit):st.hand.some(anyFit)){
-      if(Math.random()<.6*(1-d/.7)){const h=helper();if(h)st.hand[rnd(3)]=h}
-      return;
+// можно ли поставить все фигуры по очереди (с учётом сбора рядов); budget не даёт телефону тормозить
+function playable(board,hand,budget={n:1500}){
+  if(!hand.length)return true;
+  for(let i=0;i<hand.length;i++){
+    const shape=cells(hand[i]);
+    for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+      if(!shape.every(([a,c])=>x+a<N&&y+c<N&&!board[y+c][x+a]))continue;
+      if(--budget.n<0)return false;
+      const b=board.map(r=>[...r]);shape.forEach(([a,c])=>b[y+c][x+a]=1);
+      lines(b).forEach(k=>b[k/N|0][k%N]=null);
+      if(playable(b,hand.filter((_,j)=>j!==i),budget))return true;
     }
   }
-  st.hand=[piece(),piece(),{s:["1"],v:VEG[0]}];
+  return false;
+}
+function deal(){
+  const d=level();
+  for(let i=0;i<40;i++){
+    st.hand=[piece(),piece(),piece()];
+    if(Math.random()<.6-.45*d){const h=helper();if(h)st.hand[rnd(3)]=h}
+    // почти всю игру тройку гарантированно можно выставить целиком
+    if(d<.7?playable(st.b,st.hand):st.hand.some(anyFit))return;
+  }
+  st.hand=[{s:["1"],v:VEG[0]},{s:["11"],v:VEG[1]},{s:["1"],v:VEG[2]}];
 }
 // проигрыш считается «быстрым», если продержались меньше минуты после лёгкой фазы
 function lost(){
   if(st.ended)return;
-  st.ended=true;life.streak=st.time<st.ease+60?(life.streak||0)+1:0;keepLife();save();
+  st.ended=true;life.streak=st.time<st.ease+120?(life.streak||0)+1:0;keepLife();save();
 }
 const isOver=()=>{const h=st.hand.filter(Boolean);return ![...h,st.keep].filter(Boolean).some(anyFit)&&!(!st.keep&&h.length===1)};
 function fresh(){life.games++;keepLife();st={b:Array.from({length:N},()=>Array(N).fill(null)),hand:[],keep:null,score:0,combo:0,miss:0,gold:null,...newTimer()};prev=null;digging=false;upgrade();deal();save();draw()}
