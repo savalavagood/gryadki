@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<title>Захват огорода</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
+html,body{height:100%;overflow:hidden;background:#2c4a36;color:#fff;font-family:ui-rounded,system-ui,sans-serif}
+#c{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+#hud{position:fixed;left:10px;right:10px;top:calc(env(safe-area-inset-top) + 8px);display:flex;gap:8px;align-items:center}
+#bar{flex:1;height:28px;border-radius:14px;background:#0007;position:relative;overflow:hidden;font-weight:800;font-size:14px;text-align:center;line-height:28px}
+#fill{position:absolute;left:0;top:0;bottom:0;background:#e8a12f;width:0}#bar span{position:relative}
+button,a.btn{font:inherit;font-weight:800;border:0;border-radius:12px;padding:8px 11px;background:#f3ead7;color:#3d2b1c;text-decoration:none;touch-action:manipulation}
+#menu{position:fixed;inset:0;background:#1d3325ee;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:14px;padding:20px;text-align:center;overflow:auto;z-index:5}
+#menu h1{font-size:32px;color:#ffd84a}#menu p{max-width:320px;font-size:14px;color:#d8e6d3}
+.pick{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}.pick button{border:3px solid transparent}.pick button.sel{border-color:#e8a12f;background:#ffd84a}
+#go{background:#e8a12f;font-size:20px;padding:14px 40px}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="hud"><button id="pause" aria-label="Пауза">⏸</button><div id="bar"><div id="fill"></div><span id="pct"></span></div><button id="music" aria-label="Музыка">🎵</button></div>
+<div id="menu">
+<h1>🚜 Захват огорода</h1><p id="msg"></p>
+<div class="pick" id="who"></div><div class="pick" id="diff"></div>
+<button id="go"></button><button id="again" hidden>Уровень 1 заново</button>
+<p>Ведите пальцем, чтобы поворачивать. Выйдите со своей грядки, обведите кусок земли и вернитесь: он ваш. Пересеките чужой след, чтобы выбить соперника. Берегите свой! 💧 ускоряет, 🛡 защищает след.</p>
+<a class="btn" href="./">🌱 К Грядкам</a>
+</div>
+<script>
+const $=id=>document.getElementById(id), TAU=Math.PI*2, PX=6, KEY='zahvat1', SPEED=9;
+const HEROES=['🍓','🍋','🥝','🍇','🥕','🍅'];
+const BOTS=['🌽','🍆','🥦','🍑','🍍','🫑','🧅','🍉','🍐','🥔','🍒','🥑','🍄','🎃'];
+const COLORS=['#e8505b','#8e5bd0','#3fa34d','#ff8f5e','#e3b505','#2fa8a0','#b9648f','#e0569b','#8fb339','#a9774f','#c2334d','#5b7fd0','#d96c3b','#f28c28','#4c6ef5'];
+const DIFF=[{name:'Легко',base:.1,grow:.025,extra:-1},{name:'Нормально',base:.3,grow:.05,extra:0},{name:'Сложно',base:.55,grow:.1,extra:2}];
+let save={level:1,diff:1,hero:0,best:1};
+try{Object.assign(save,JSON.parse(localStorage.getItem(KEY)))}catch(e){}
+const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(save))}catch(e){}};
+
+let R,G,owner,trail,ents,me,mode='menu',items,itemTimer,skill,target,total,count,land=document.createElement('canvas'),lg;
+const rnd=n=>Math.random()*n|0;
+const idx=(x,y)=>(y|0)*G+(x|0);
+const inside=(x,y)=>(x-R-.5)**2+(y-R-.5)**2<=R*R;
+
+function paint(i){
+  const x=i%G,y=i/G|0;
+  if(!inside(x+.5,y+.5))return;
+  const t=trail[i],o=owner[i];
+  lg.fillStyle=o?COLORS[o-1]:((x>>2)+(y>>2))&1?'#c99b6d':'#c29365';
+  lg.fillRect(x*PX,y*PX,PX,PX);
+  if(o&&y%3===0){lg.fillStyle='#fff2';lg.fillRect(x*PX,y*PX,PX,2)}
+  if(t){lg.fillStyle=COLORS[t-1]+'99';lg.fillRect(x*PX,y*PX,PX,PX)}
+}
+function setOwner(i,id){
+  const old=owner[i];if(old===id)return;
+  if(old)count[old]--;if(id)count[id]++;
+  owner[i]=id;paint(i);
+}
+
+function setup(){
+  const L=save.level,d=DIFF[save.diff];
+  R=Math.min(90,30+L*5);G=R*2+1;
+  owner=new Uint8Array(G*G);trail=new Uint8Array(G*G);count=new Array(20).fill(0);
+  total=0;for(let y=0;y<G;y++)for(let x=0;x<G;x++)if(inside(x+.5,y+.5))total++;
+  land.width=land.height=G*PX;lg=land.getContext('2d');
+  for(let i=0;i<G*G;i++)paint(i);
+  // сложность растёт с уровнем, на «Сложно» резко со 2-3 уровня
+  skill=Math.min(1,d.base+(L-1)*d.grow+(save.diff===2&&L>=3?.1:0));
+  const n=Math.max(2,Math.min(14,2+L+d.extra));
+  target=Math.min(60,22+L*3);
+  ents=[];items=[];itemTimer=2;
+  me=add(1,HEROES[save.hero],'Вы',true);
+  for(let k=0;k<n;k++)add(k+2,BOTS[k%BOTS.length],'',false);
+}
+function spot(){
+  let best=null,bd=-1;
+  for(let n=0;n<40;n++){
+    const a=Math.random()*TAU,r=Math.sqrt(Math.random())*(R-7),x=R+.5+Math.cos(a)*r,y=R+.5+Math.sin(a)*r;
+    let d=1e9;for(const e of ents)if(e.alive)d=Math.min(d,(e.x-x)**2+(e.y-y)**2);
+    if(owner[idx(x,y)])d/=4;
+    if(d>bd){bd=d;best=[x,y]}
+  }
+  return best;
+}
+function add(id,icon,name,human){
+  const e={id,icon,name,human,alive:false,a:0,want:0,path:[],boost:0,shield:0,wait:0};
+  ents.push(e);spawn(e);return e;
+}
+function spawn(e){
+  const[x,y]=spot();
+  Object.assign(e,{x,y,alive:true,a:Math.random()*TAU,path:[],cell:idx(x,y),phase:0,t:0,boost:0,shield:0,hunt:null});
+  e.want=e.a;
+  for(let dy=-4;dy<=4;dy++)for(let dx=-4;dx<=4;dx++)if(dx*dx+dy*dy<=18&&inside(x+dx,y+dy))setOwner(idx(x+dx,y+dy),e.id);
+}
+function kill(e,by){
+  if(!e.alive)return;
+  e.alive=false;e.wait=4;
+  for(const i of e.path){trail[i]=0;paint(i)}
+  e.path=[];
+  for(let i=0;i<G*G;i++)if(owner[i]===e.id)setOwner(i,0);
+  if(by===me&&e!==me){me.kills=(me.kills||0)+1;buzz(520)}
+  if(e===me)end(false);
+}
+function capture(e){
+  const id=e.id;
+  for(const i of e.path){trail[i]=0;setOwner(i,id);paint(i)}
+  e.path=[];
+  // заливаем всё, до чего можно дойти снаружи; остальное окружено и достаётся игроку
+  const seen=new Uint8Array(G*G),q=[];
+  const push=i=>{if(!seen[i]&&owner[i]!==id){seen[i]=1;q.push(i)}};
+  for(let i=0;i<G;i++){push(i);push(G*(G-1)+i);push(i*G);push(i*G+G-1)}
+  while(q.length){
+    const i=q.pop(),x=i%G;
+    if(x>0)push(i-1);if(x<G-1)push(i+1);if(i>=G)push(i-G);if(i<G*(G-1))push(i+G);
+  }
+  for(let i=0;i<G*G;i++)if(!seen[i]&&owner[i]!==id&&inside(i%G+.5,(i/G|0)+.5))setOwner(i,id);
+  for(const o of ents)if(o!==e&&o.alive&&!count[o.id])kill(o,e);
+  if(e===me)buzz(760);
+}
+function enter(e,i){
+  const t=trail[i];
+  if(t){
+    const v=ents.find(o=>o.id===t);
+    if(v===e){const k=e.path.indexOf(i);if(k>=0&&k<e.path.length-4){kill(e,e);return}}
+    else if(v&&v.shield<=0)kill(v,e);
+  }
+  if(!e.alive)return;
+  if(owner[i]===e.id){if(e.path.length)capture(e)}
+  else if(trail[i]!==e.id){trail[i]=e.id;e.path.push(i);paint(i)}
+}
+
+/* боты */
+function nearestHome(e){
+  let best=null,bd=1e9;
+  for(let y=0;y<G;y+=2)for(let x=0;x<G;x+=2)if(owner[y*G+x]===e.id){const d=(x-e.x)**2+(y-e.y)**2;if(d<bd){bd=d;best=[x+.5,y+.5]}}
+  if(!best){const i=owner.indexOf(e.id);if(i>=0)best=[i%G+.5,(i/G|0)+.5]}
+  return best;
+}
+const dist=(a,x,y)=>Math.hypot(a.x-x,a.y-y);
+// прокручиваем будущий путь с учётом плавного поворота, чтобы бот не врезался в свой след
+function safe(e,a){
+  let x=e.x,y=e.y,h=e.a;
+  const turn=(4+skill*3)*.07;
+  for(let s=0;s<18;s++){
+    const d=Math.atan2(Math.sin(a-h),Math.cos(a-h));
+    h+=Math.max(-turn,Math.min(turn,d));
+    x+=Math.cos(h)*.55;y+=Math.sin(h)*.55;
+    if(!inside(x,y))return false;
+    const i=idx(x,y);
+    if(trail[i]===e.id&&e.path.indexOf(i)<e.path.length-6)return false;
+  }
+  return true;
+}
+function think(e,dt){
+  e.t-=dt;
+  if(e.t<=0){
+    e.t=.25+(1-skill)*.35;
+    const out=e.path.length, size=6+skill*16+Math.random()*6;
+    // угроза своему следу: умный бот спешит домой
+    let danger=false;
+    if(out)for(const o of ents){
+      if(o===e||!o.alive)continue;
+      for(let k=0;k<e.path.length;k+=4)if(dist(o,e.path[k]%G,e.path[k]/G|0)<4+skill*7){danger=Math.random()<.3+skill*.7;break}
+      if(danger)break;
+    }
+    // охота на чужой след, в первую очередь игрока
+    e.hunt=null;
+    if(!danger&&out<size*2&&Math.random()<.15+skill*.8){
+      let bd=6+skill*24;
+      for(const o of ents){
+        if(o===e||!o.alive||!o.path.length||o.shield>0||(!o.human&&Math.random()<skill*.6))continue;
+        for(let k=0;k<o.path.length;k+=3){const x=o.path[k]%G+.5,y=(o.path[k]/G|0)+.5,d=dist(e,x,y);if(d<bd){bd=d;e.hunt=[x,y]}}
+      }
+    }
+    if(danger||out>size*2.2)e.phase=3;
+    if(!out&&e.phase===3)e.phase=0;
+    if(e.phase===0){
+      e.phase=1;e.side=Math.random()<.5?1:-1;e.leg=size;
+      e.want=Math.random()*TAU;
+      if(Math.hypot(e.x-R,e.y-R)>R*.7)e.want=Math.atan2(R-e.y,R-e.x)+Math.random()-.5;
+    }
+  }
+  if(e.phase<3&&e.path.length){
+    e.leg-=dt*SPEED;
+    if(e.leg<=0){e.phase++;e.want+=e.side*Math.PI/2;e.leg=5+skill*10}
+  }
+  if(e.hunt)e.want=Math.atan2(e.hunt[1]-e.y,e.hunt[0]-e.x);
+  else if(e.phase===3){
+    const h=nearestHomeCached(e,dt);
+    if(h)e.want=Math.atan2(h[1]-e.y,h[0]-e.x);
+  }
+  if(!safe(e,e.want))for(const d of [.6,-.6,1.2,-1.2,1.9,-1.9,2.6,-2.6])if(safe(e,e.want+d)){e.want+=d;break}
+}
+function nearestHomeCached(e,dt){
+  e.ht=(e.ht||0)-dt;
+  if(e.ht<=0||!e.home||owner[idx(...e.home)]!==e.id){e.ht=.4;e.home=nearestHome(e)}
+  return e.home;
+}
+
+function update(dt){
+  for(const e of ents){
+    if(!e.alive){if(!e.human&&(e.wait-=dt)<=0)spawn(e);continue}
+    if(!e.human)think(e,dt);
+    if(mode!=='play')return;
+    let d=Math.atan2(Math.sin(e.want-e.a),Math.cos(e.want-e.a));
+    const turn=(e.human?7:4+skill*3)*dt;
+    e.a+=Math.max(-turn,Math.min(turn,d));
+    e.boost-=dt;e.shield-=dt;
+    const v=SPEED*(e.human?1:.75+skill*.3)*(e.boost>0?1.45:1)*dt;
+    let x=e.x+Math.cos(e.a)*v,y=e.y+Math.sin(e.a)*v;
+    const cx=x-R-.5,cy=y-R-.5,len=Math.hypot(cx,cy);
+    if(len>R-.6){x=R+.5+cx*(R-.6)/len;y=R+.5+cy*(R-.6)/len}
+    e.x=x;e.y=y;
+    const i=idx(x,y);
+    if(i!==e.cell){
+      const old=e.cell;e.cell=i;
+      // при ходе по диагонали закрываем угол, чтобы в следе не было дыр
+      if(i%G!==old%G&&(i/G|0)!==(old/G|0))enter(e,(old/G|0)*G+i%G);
+      if(e.alive)enter(e,i);
+    }
+    if(mode!=='play')return;
+    for(const it of items)if(dist(e,it.x,it.y)<1.6){it.gone=true;if(it.k==='💧')e.boost=5;else e.shield=6;if(e===me)buzz(900)}
+    items=items.filter(it=>!it.gone);
+  }
+  // столкновение лбами: на своей земле неуязвим
+  for(const a of ents)for(const b of ents)if(a.id<b.id&&a.alive&&b.alive&&dist(a,b.x,b.y)<1.1){
+    const ha=owner[idx(a.x,a.y)]===a.id,hb=owner[idx(b.x,b.y)]===b.id;
+    if(!ha&&a.shield<=0)kill(a,b);
+    if(!hb&&b.shield<=0&&mode==='play')kill(b,a);
+  }
+  if((itemTimer-=dt)<=0&&items.length<4){itemTimer=4;const a=Math.random()*TAU,r=Math.sqrt(Math.random())*(R-3);items.push({x:R+Math.cos(a)*r,y:R+Math.sin(a)*r,k:Math.random()<.6?'💧':'🛡'})}
+  if(mode==='play'&&count[1]*100/total>=target)end(true);
+}
+
+/* экраны */
+function menu(text,button,again){
+  $('msg').textContent=text;$('go').textContent=button;$('again').hidden=!again;$('menu').style.display='flex';
+}
+function end(win){
+  mode=win?'win':'lose';
+  if(win){save.level++;save.best=Math.max(save.best,save.level);store();buzz(1000);menu(`Урожай ваш! Уровень ${save.level-1} пройден.`,`Уровень ${save.level} ▶`,true)}
+  else menu(`Вас выбили. Захвачено ${Math.round(count[1]*100/total)||0}% из ${target}%.`,`Ещё раз уровень ${save.level}`,save.level>1);
+}
+let ac;
+function buzz(f){
+  try{ac??=new(window.AudioContext||window.webkitAudioContext)();ac.resume();const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.frequency.value=f;g.gain.setValueAtTime(.08,t);g.gain.exponentialRampToValueAtTime(.001,t+.15);o.connect(g);g.connect(ac.destination);o.start();o.stop(t+.15)}catch(e){}
+}
+function start(){setup();mode='play';$('menu').style.display='none'}
+
+/* отрисовка */
+const cv=$('c'),g=cv.getContext('2d');
+let W,H,dpr;
+function resize(){dpr=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr}
+addEventListener('resize',resize);resize();
+function draw(){
+  g.setTransform(dpr,0,0,dpr,0,0);g.fillStyle='#2c4a36';g.fillRect(0,0,W,H);
+  if(!ents)return;
+  const z=Math.min(W,H)/36, ox=W/2-me.x*z, oy=H/2-me.y*z;
+  g.fillStyle='#8a5a36';g.beginPath();g.arc(ox+(R+.5)*z,oy+(R+.5)*z,(R+1)*z,0,TAU);g.fill();
+  g.imageSmoothingEnabled=false;
+  // только видимая часть поля
+  const sx=Math.max(0,Math.floor(-ox/z)),sy=Math.max(0,Math.floor(-oy/z)),sw=Math.min(G-sx,Math.ceil(W/z)+2),sh=Math.min(G-sy,Math.ceil(H/z)+2);
+  if(sw>0&&sh>0)g.drawImage(land,sx*PX,sy*PX,sw*PX,sh*PX,ox+sx*z,oy+sy*z,sw*z,sh*z);
+  g.textAlign='center';g.textBaseline='middle';
+  g.font=`${z*2}px system-ui`;g.globalAlpha=.55;
+  for(let y=Math.ceil(sy/6)*6+2;y<sy+sh;y+=6)for(let x=Math.ceil(sx/6)*6+((y/6&1)?5:2);x<sx+sw;x+=6){
+    if(x>=G||y>=G)continue;const o=owner[y*G+x];if(!o)continue;const e=ents[o-1];
+    g.fillText(e.icon,ox+x*z,oy+y*z);
+  }
+  g.globalAlpha=1;
+  g.font=`${z*2}px system-ui`;for(const it of items)g.fillText(it.k,ox+it.x*z,oy+it.y*z);
+  for(const e of ents){
+    if(!e.alive)continue;
+    const x=ox+e.x*z,y=oy+e.y*z;
+    if(x<-40||y<-40||x>W+40||y>H+40)continue;
+    g.fillStyle=COLORS[e.id-1];g.beginPath();g.arc(x,y,z*1.4,0,TAU);g.fill();
+    g.lineWidth=e.shield>0?4:2;g.strokeStyle=e.shield>0?'#8fdcff':'#fff';g.stroke();
+    g.fillStyle='#fff';g.font=`${z*1.9}px system-ui`;g.fillText(e.icon,x,y+1);
+    if(e.human){g.font='800 13px system-ui';g.fillText('Вы',x,y-z*2.2)}
+  }
+  // мини-карта
+  const m=92,mx=W-m-10,my=H-m-24;
+  g.globalAlpha=.85;g.fillStyle='#0006';g.beginPath();g.arc(mx+m/2,my+m/2,m/2+4,0,TAU);g.fill();
+  g.drawImage(land,mx,my,m,m);g.globalAlpha=1;
+  g.fillStyle='#fff';g.strokeStyle='#000';g.lineWidth=2;g.beginPath();g.arc(mx+me.x/G*m,my+me.y/G*m,4,0,TAU);g.fill();g.stroke();
+  const p=count[1]*100/total;
+  $('fill').style.width=Math.min(100,p/target*100)+'%';
+  $('pct').textContent=`Ур. ${save.level} · ${p.toFixed(1)}% из ${target}% · ✂ ${me.kills||0}`;
+}
+let last=0;
+function frame(t){
+  let dt=Math.min(.1,(t-last)/1000||0);last=t;
+  if(mode==='play'){while(dt>0&&mode==='play'){update(Math.min(dt,.033));dt-=.033}draw()}
+  requestAnimationFrame(frame);
+}
+
+/* управление: джойстик в любом месте экрана */
+let drag=null;
+cv.onpointerdown=e=>{drag={x:e.clientX,y:e.clientY}};
+addEventListener('pointermove',e=>{
+  if(!drag||mode!=='play')return;
+  const dx=e.clientX-drag.x,dy=e.clientY-drag.y,d=Math.hypot(dx,dy);
+  if(d<8)return;
+  me.want=Math.atan2(dy,dx);
+  if(d>40){drag.x=e.clientX-dx/d*40;drag.y=e.clientY-dy/d*40}
+});
+addEventListener('pointerup',()=>drag=null);addEventListener('pointercancel',()=>drag=null);
+const ARROWS={ArrowRight:0,ArrowDown:Math.PI/2,ArrowLeft:Math.PI,ArrowUp:-Math.PI/2};
+addEventListener('keydown',e=>{if(mode==='play'&&e.code in ARROWS){e.preventDefault();me.want=ARROWS[e.code]}});
+document.addEventListener('touchmove',e=>{if(!e.target.closest('#menu'))e.preventDefault()},{passive:false});
+function pause(){if(mode!=='play')return;mode='pause';menu('Пауза','Продолжить',false)}
+$('pause').onclick=pause;document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
+$('go').onclick=()=>{if(mode==='pause'){mode='play';$('menu').style.display='none'}else start()};
+$('again').onclick=()=>{save.level=1;store();start()};
+function picker(el,list,key){
+  list.forEach((label,i)=>{const b=document.createElement('button');b.textContent=label;
+    b.onclick=()=>{save[key]=i;store();mark();if(mode==='pause'){mode='menu';menu('Настройки изменены',`Начать уровень ${save.level}`,save.level>1)}};el.appendChild(b)});
+  const mark=()=>[...el.children].forEach((b,i)=>b.className=i===save[key]?'sel':'');mark();
+}
+picker($('who'),HEROES,'hero');picker($('diff'),DIFF.map(d=>d.name),'diff');
+menu(save.best>1?`Ваш рекорд: уровень ${save.best}`:'Выберите героя и сложность ботов',`Играть: уровень ${save.level}`,save.level>1);
+requestAnimationFrame(frame);
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+<script src="music.js"></script>
+</body></html>
