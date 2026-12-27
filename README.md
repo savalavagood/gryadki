@@ -2,7 +2,9 @@
 
 Спокойная головоломка без рекламы: расставляйте фигуры из овощей на поле 8×8 и собирайте урожай рядами и столбцами.
 
-**Играть:** https://savalavagood.github.io/gryadki/
+**Все игры:** https://savalavagood.github.io/gryadki/
+
+**Грядки:** https://savalavagood.github.io/gryadki/gryadki.html
 
 - корзина для неудобной фигуры
 - золотые семена и комбо

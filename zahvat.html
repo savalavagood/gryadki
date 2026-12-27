@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ru"><head><meta charset="utf-8">
 <title>Захват огорода</title>
-<link rel="icon" type="image/png" href="icon-zahvat.png">
+<link rel="icon" type="image/svg+xml" href="icon-zahvat.svg">
 <link rel="apple-touch-icon" href="icon-zahvat.png">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -9,11 +9,11 @@
 *{box-sizing:border-box;margin:0;padding:0;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
 html,body{height:100%;overflow:hidden;background:#2c4a36;color:#fff;font-family:ui-rounded,system-ui,sans-serif}
 #c{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
-#hud{position:fixed;left:10px;right:10px;top:calc(env(safe-area-inset-top) + 8px);display:flex;gap:8px;align-items:center}
+#hud{position:fixed;left:10px;right:10px;top:calc(env(safe-area-inset-top) + 8px);display:flex;gap:8px;align-items:center;z-index:6}
 #bar{flex:1;height:28px;border-radius:14px;background:#0007;position:relative;overflow:hidden;font-weight:800;font-size:14px;text-align:center;line-height:28px}
 #fill{position:absolute;left:0;top:0;bottom:0;background:#e8a12f;width:0}#bar span{position:relative}
 button,a.btn{font:inherit;font-weight:800;border:0;border-radius:12px;padding:8px 11px;background:#f3ead7;color:#3d2b1c;text-decoration:none;touch-action:manipulation}
-#menu{position:fixed;inset:0;background:#1d3325ee;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:14px;padding:20px;text-align:center;overflow:auto;z-index:5}
+#menu{position:fixed;inset:0;background:#1d3325ee;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:14px;padding:calc(env(safe-area-inset-top) + 56px) 20px 20px;text-align:center;overflow:auto;z-index:5}
 #menu h1{font-size:32px;color:#ffd84a}#menu p{max-width:320px;font-size:14px;color:#d8e6d3}
 .pick{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}.pick button{border:3px solid transparent}.pick button.sel{border-color:#e8a12f;background:#ffd84a}
 #joy{position:fixed;width:124px;height:124px;border-radius:50%;background:#0005;border:3px solid #fff9;pointer-events:none;transform:translate(-50%,-50%);z-index:1}
@@ -22,17 +22,17 @@ button,a.btn{font:inherit;font-weight:800;border:0;border-radius:12px;padding:8p
 </style></head><body>
 <canvas id="c"></canvas>
 <div id="joy" hidden><div id="knob"></div></div>
-<div id="hud"><button id="navbtn" aria-label="Все игры">☰</button><button id="pause" aria-label="Пауза">⏸</button><div id="bar"><div id="fill"></div><span id="pct"></span></div><button id="music" aria-label="Музыка">🎵</button></div>
+<div id="hud"><button id="navbtn" aria-label="Все игры">☰</button><button id="pause" aria-label="Пауза">⏸️</button><div id="bar"><div id="fill"></div><span id="pct"></span></div><button id="music" aria-label="Музыка">🎵</button></div>
 <div id="menu">
 <h1>🚜 Захват огорода</h1><p id="msg"></p>
 <div class="pick" id="who"></div><div class="pick" id="diff"></div><p>Управление:</p><div class="pick" id="ctrl"></div>
 <button id="go"></button><button id="again" hidden>Уровень 1 заново</button>
-<p>Поворачивайте джойстиком (на компьютере мышью, стрелками или WASD). Выйдите со своей грядки, обведите кусок земли и вернитесь: он ваш. Пересеките чужой след, чтобы выбить соперника. Берегите свой! 💧 ускоряет, 🛡 защищает след.</p>
+<p>Поворачивайте джойстиком (на компьютере мышью, стрелками или WASD). Выйдите со своей грядки, обведите кусок земли и вернитесь: он ваш. Пересеките чужой след, чтобы выбить соперника. Берегите свой! 💧 ускоряет, 🛡️ защищает след.</p>
 </div>
 <script>
 const $=id=>document.getElementById(id), TAU=Math.PI*2, PX=6, KEY='zahvat1', SPEED=9;
 const HEROES=['🍓','🍋','🥝','🍇','🥕','🍅'];
-const BOTS=['🌽','🍆','🥦','🍑','🍍','🫑','🧅','🍉','🍐','🥔','🍒','🥑','🍄','🎃'];
+const BOTS=['🌽','🍆','🥦','🍑','🍍','🌶️','🧅','🍉','🍐','🥔','🍒','🥑','🍄','🎃'];
 const COLORS=['#e8505b','#8e5bd0','#3fa34d','#ff8f5e','#e3b505','#2fa8a0','#b9648f','#e0569b','#8fb339','#a9774f','#c2334d','#5b7fd0','#d96c3b','#f28c28','#4c6ef5'];
 const DIFF=[{name:'Легко',base:.1,grow:.025,extra:-1},{name:'Нормально',base:.3,grow:.05,extra:0},{name:'Сложно',base:.55,grow:.1,extra:2}];
 let save={level:1,diff:1,hero:0,best:1,ctrl:0};
@@ -230,7 +230,7 @@ function update(dt){
     if(!ha&&a.shield<=0)kill(a,b);
     if(!hb&&b.shield<=0&&mode==='play')kill(b,a);
   }
-  if((itemTimer-=dt)<=0&&items.length<4){itemTimer=4;const a=Math.random()*TAU,r=Math.sqrt(Math.random())*(R-3);items.push({x:R+Math.cos(a)*r,y:R+Math.sin(a)*r,k:Math.random()<.6?'💧':'🛡'})}
+  if((itemTimer-=dt)<=0&&items.length<4){itemTimer=4;const a=Math.random()*TAU,r=Math.sqrt(Math.random())*(R-3);items.push({x:R+Math.cos(a)*r,y:R+Math.sin(a)*r,k:Math.random()<.6?'💧':'🛡️'})}
   if(mode==='play'&&count[1]*100/total>=target)end(true);
 }
 
@@ -287,7 +287,7 @@ function draw(){
   g.fillStyle='#fff';g.strokeStyle='#000';g.lineWidth=2;g.beginPath();g.arc(mx+me.x/G*m,my+me.y/G*m,4,0,TAU);g.fill();g.stroke();
   const p=count[1]*100/total;
   $('fill').style.width=Math.min(100,p/target*100)+'%';
-  $('pct').textContent=`Ур. ${save.level} · ${p.toFixed(1)}% из ${target}% · ✂ ${me.kills||0}`;
+  $('pct').textContent=`Ур. ${save.level} · ${p.toFixed(1)}% из ${target}% · ✂️ ${me.kills||0}`;
 }
 let last=0;
 function frame(t){
@@ -332,7 +332,7 @@ function picker(el,list,key){
     b.onclick=()=>{save[key]=i;store();mark();if(mode==='pause'&&key!=='ctrl'){mode='menu';menu('Настройки изменены',`Начать уровень ${save.level}`,save.level>1)}};el.appendChild(b)});
   const mark=()=>[...el.children].forEach((b,i)=>b.className=i===save[key]?'sel':'');mark();
 }
-picker($('who'),HEROES,'hero');picker($('diff'),DIFF.map(d=>d.name),'diff');picker($('ctrl'),['🕹 Джойстик','👆 Свайп'],'ctrl');
+picker($('who'),HEROES,'hero');picker($('diff'),DIFF.map(d=>d.name),'diff');picker($('ctrl'),['🕹️ Джойстик','👆 Свайп'],'ctrl');
 menu(save.best>1?`Ваш рекорд: уровень ${save.best}`:'Выберите героя и сложность ботов',`Играть: уровень ${save.level}`,save.level>1);
 requestAnimationFrame(frame);
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});

@@ -1,13 +1,13 @@
 <!DOCTYPE html>
 <html lang="ru"><head><meta charset="utf-8">
 <title>Салатный шеф</title>
-<link rel="icon" type="image/png" href="icon-salat.png">
+<link rel="icon" type="image/svg+xml" href="icon-salat.svg">
 <link rel="apple-touch-icon" href="icon-salat.png">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="mini.css">
 <style>canvas{width:100%;height:100%;touch-action:none;background:linear-gradient(#dff0c8,#f8f1de);border-radius:16px;position:absolute;inset:0}</style></head><body>
-<header><button id="navbtn" aria-label="Все игры">☰</button><h1>🥗 Салатный шеф</h1><button id="music" aria-label="Музыка">🎵</button></header>
+<header><button id="navbtn" aria-label="Все игры">☰</button><h1><img src="icon-salat.svg" alt="" width="24" height="24" style="vertical-align:-5px;border-radius:6px"> Салатный шеф</h1><button id="music" aria-label="Музыка">🎵</button></header>
 <div class="line" id="info"></div>
 <div class="line" id="order"></div>
 <div id="area"><canvas id="c"></canvas></div>
@@ -31,7 +31,7 @@ function show(){
 function start(){things=[];bits=[];trail=[];lives=3;made=0;spawn=.5;recipe()}
 function throwUp(){
   const want=order.filter(o=>o.need),r=Math.random();
-  const f=r<.55?want[rnd(want.length)].f:r<.86-Math.min(.05,made*.01)?FOOD[rnd(FOOD.length)]:'🪱';
+  const f=r<.55?want[rnd(want.length)].f:r<.86-Math.min(.05,made*.01)?FOOD[rnd(FOOD.length)]:'🐛';
   const x=W*(.15+Math.random()*.7),peak=H*(.55+Math.random()*.3),G=H*.7;
   things.push({f,x,y:H+30,vx:(W/2-x)*.25+(Math.random()-.5)*60,vy:-Math.sqrt(2*G*(peak+30))});
 }
@@ -73,7 +73,7 @@ addEventListener('pointerup',()=>prev=null);addEventListener('pointercancel',()=
 addEventListener('resize',fit);
 let last=0;
 function frame(t){const dt=Math.min(.033,(t-last)/1000||0);last=t;if(!paused)step(dt);draw();requestAnimationFrame(frame)}
-fit();start();ask('Салатный шеф','Режьте пальцем только то, что в заказе. Лишнее и червяк 🪱 отнимают сердце.','Начать',start);requestAnimationFrame(frame);
+fit();start();ask('Салатный шеф','Режьте пальцем только то, что в заказе. Лишнее и червяк 🐛 отнимают сердце.','Начать',start);requestAnimationFrame(frame);
 </script>
 <script src="music.js"></script>
 <script src="menu.js"></script>
