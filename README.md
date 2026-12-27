@@ -24,3 +24,9 @@ https://savalavagood.github.io/gryadki/mahjong.html
 https://savalavagood.github.io/gryadki/zahvat.html
 
 Обводите землю, расширяйте грядку и выбивайте ботов. Бесконечные уровни, три сложности.
+
+## 🎨 Овощная раскраска
+
+https://savalavagood.github.io/gryadki/raskraska.html
+
+50 пиксельных картинок по номерам.

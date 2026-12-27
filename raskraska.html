@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<title>Овощная раскраска</title>
+<link rel="icon" type="image/png" href="icon-raskraska.png">
+<link rel="apple-touch-icon" href="icon-raskraska.png">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
+body{background:#eef3e6;color:#2b3a22;font-family:ui-rounded,system-ui,sans-serif;height:100dvh;overflow:hidden;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+header{display:flex;gap:8px;align-items:center;padding:8px}h1{flex:1;font-size:18px}
+button{font:inherit;font-weight:800;border:0;border-radius:10px;padding:8px 11px;background:#d9e5c9;color:#2b3a22;touch-action:manipulation}
+#gallery{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px;padding:8px;align-content:start}
+#gallery button{padding:6px;background:#fff;font-size:11px;display:grid;gap:4px;justify-items:center;touch-action:pan-y}
+#gallery canvas{width:100%;aspect-ratio:1;image-rendering:pixelated}
+#play{flex:1;display:none;flex-direction:column;min-height:0}
+#board{flex:1;width:100%;min-height:0;touch-action:none;background:#dfe6d5}
+#palette{display:flex;gap:6px;overflow-x:auto;padding:8px}
+#palette button{flex:0 0 52px;height:52px;border:3px solid #fff;font-size:18px;touch-action:pan-x}
+#palette button.sel{border-color:#111;transform:scale(1.08)}
+#over{position:fixed;inset:0;background:#000a;display:none;place-items:center;z-index:9}
+#over div{background:#fff;border-radius:16px;padding:22px;text-align:center;display:grid;gap:10px;width:82vw;max-width:300px;justify-items:center}
+#over canvas{width:200px;height:200px;image-rendering:pixelated}
+</style></head><body>
+<header><button id="navbtn" aria-label="Все игры">☰</button><h1 id="title">Овощная раскраска</h1>
+<button id="back" hidden aria-label="К картинкам">🖼</button><button id="fit" hidden aria-label="Вся картинка">⤢</button><button id="hint" hidden aria-label="Подсказка">💡</button><button id="music" aria-label="Музыка">🎵</button></header>
+<div id="gallery"></div>
+<div id="play"><canvas id="board"></canvas><div id="palette"></div></div>
+<div id="over" role="dialog"><div><h2 id="ot"></h2><canvas id="done" width="24" height="24"></canvas><button id="next">Следующая ▶</button><button id="list">К картинкам</button></div></div>
+<script src="art.js"></script>
+<script>
+const $=id=>document.getElementById(id), KEY='raskraska1';
+let saved={};try{saved=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
+const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(saved))}catch(e){}};
+let pic=null,num=0,fill,color=1,zoom=1,ox=0,oy=0,fit=1,flash=-1,queued=false;
+const painted=(i,p)=>(saved[i]||'')[p]==='1';
+function thumb(canvas,i){
+  const a=drawArt(i),g=canvas.getContext('2d');g.clearRect(0,0,24,24);
+  const total=a.cells.filter(Boolean).length;let n=0;
+  a.cells.forEach((c,p)=>{if(!c)return;const on=painted(i,p);n+=on;
+    const h=a.colors[c-1],v=parseInt(h.slice(1),16),l=((v>>16)*.3+((v>>8)&255)*.6+(v&255)*.1)*.35+160|0;
+    g.fillStyle=on?h:`rgb(${l},${l},${l})`;g.fillRect(p%24,p/24|0,1,1)});
+  return Math.floor(n*100/total);
+}
+function gallery(){
+  pic=null;$('play').style.display='none';$('gallery').style.display='grid';$('over').style.display='none';
+  $('back').hidden=$('fit').hidden=$('hint').hidden=true;
+  $('gallery').textContent='';let done=0;
+  ART.forEach((a,i)=>{
+    const b=document.createElement('button'),c=document.createElement('canvas');c.width=c.height=24;
+    const pct=thumb(c,i);done+=pct===100;
+    b.append(c,`${pct===100?'✅ ':''}${a[0]}${pct&&pct<100?' '+pct+'%':''}`);b.onclick=()=>open(i);$('gallery').appendChild(b);
+  });
+  $('title').textContent=`Раскраска ${done}/${ART.length}`;
+}
+function open(i){
+  num=i;pic=drawArt(i);
+  fill=Array.from({length:576},(_,p)=>painted(i,p));
+  $('gallery').style.display='none';$('play').style.display='flex';$('over').style.display='none';
+  $('back').hidden=$('fit').hidden=$('hint').hidden=false;$('title').textContent=pic.name;
+  color=1;nextColor();palette();reset();
+}
+const left=c=>pic.cells.reduce((n,v,p)=>n+(v===c&&!fill[p]),0);
+function nextColor(){if(!left(color)){const k=pic.colors.findIndex((_,j)=>left(j+1));if(k>=0)color=k+1}}
+function palette(){
+  $('palette').textContent='';
+  pic.colors.forEach((h,j)=>{
+    const b=document.createElement('button'),v=parseInt(h.slice(1),16);
+    b.style.background=h;b.style.color=((v>>16)*.3+((v>>8)&255)*.6+(v&255)*.1)>140?'#111':'#fff';
+    b.textContent=left(j+1)?j+1:'✓';b.className=color===j+1?'sel':'';
+    b.onclick=()=>{color=j+1;palette();draw()};$('palette').appendChild(b);
+  });
+}
+const cv=$('board'),g=cv.getContext('2d');
+function size(){const r=cv.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1);cv.width=r.width*d;cv.height=r.height*d;g.setTransform(d,0,0,d,0,0);return r}
+function reset(){const r=size();fit=Math.min(r.width,r.height)/25;zoom=1;ox=(r.width-24*fit)/2;oy=(r.height-24*fit)/2;draw()}
+function draw(){if(!queued){queued=true;requestAnimationFrame(render)}}
+function render(){
+  queued=false;if(!pic)return;
+  const r=cv.getBoundingClientRect(),z=fit*zoom;
+  g.clearRect(0,0,r.width,r.height);g.fillStyle='#fff';g.fillRect(ox,oy,24*z,24*z);
+  g.textAlign='center';g.textBaseline='middle';g.font=`700 ${z*.55}px system-ui`;
+  for(let p=0;p<576;p++){
+    const c=pic.cells[p];if(!c)continue;
+    const x=ox+p%24*z,y=oy+(p/24|0)*z;
+    if(x+z<0||y+z<0||x>r.width||y>r.height)continue;
+    g.fillStyle=fill[p]?pic.colors[c-1]:p===flash?'#ffd84a':c===color?'#c4c9bf':'#fff';g.fillRect(x,y,z+.5,z+.5);
+    if(!fill[p]){g.strokeStyle='#d0d5c8';g.strokeRect(x,y,z,z);if(z>9){g.fillStyle='#333';g.fillText(c,x+z/2,y+z/2)}}
+  }
+}
+let ac;
+function ping(f){try{ac??=new(window.AudioContext||window.webkitAudioContext)();ac.resume();const o=ac.createOscillator(),v=ac.createGain(),t=ac.currentTime;o.frequency.value=f;v.gain.setValueAtTime(.07,t);v.gain.exponentialRampToValueAtTime(.001,t+.12);o.connect(v);v.connect(ac.destination);o.start();o.stop(t+.12)}catch(e){}}
+function paintAt(x,y){
+  if(!pic)return;
+  const z=fit*zoom,cx=Math.floor((x-ox)/z),cy=Math.floor((y-oy)/z);
+  if(cx<0||cy<0||cx>23||cy>23)return;
+  const p=cy*24+cx;
+  if(pic.cells[p]!==color||fill[p])return;
+  fill[p]=true;saved[num]=fill.map(v=>v?1:0).join('');draw();
+  if(!left(color)){
+    store();ping(880);nextColor();palette();
+    if(fill.every((v,i)=>v||!pic.cells[i]))finish();
+  }
+}
+function finish(){
+  drag.clear();store();ping(1175);
+  $('ot').textContent=`${pic.name} готово! 🎉`;thumb($('done'),num);$('over').style.display='grid';
+}
+// один палец красит, два двигают и увеличивают
+const drag=new Map();let pinch=null,two=false,last=null,start=null;
+const at=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+const zoomTo=(k,x,y)=>{const n=Math.max(1,Math.min(5,zoom*k));ox=x-(x-ox)*n/zoom;oy=y-(y-oy)*n/zoom;zoom=n;draw()};
+cv.onpointerdown=e=>{
+  cv.setPointerCapture?.(e.pointerId);drag.set(e.pointerId,at(e));
+  if(drag.size===1){two=false;last=start=at(e)}else two=true,pinch=null;
+};
+cv.onpointermove=e=>{
+  if(!drag.has(e.pointerId))return;
+  drag.set(e.pointerId,at(e));
+  if(drag.size>=2){
+    const[a,b]=[...drag.values()],mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2,d=Math.hypot(a[0]-b[0],a[1]-b[1]);
+    if(pinch){ox+=mx-pinch.mx;oy+=my-pinch.my;zoomTo(d/pinch.d||1,mx,my)}
+    pinch={mx,my,d};
+  }else if(!two){
+    const p=at(e),n=Math.ceil(Math.hypot(p[0]-last[0],p[1]-last[1])/4)||1;
+    if(Math.hypot(p[0]-start[0],p[1]-start[1])>6)for(let i=0;i<=n;i++)paintAt(last[0]+(p[0]-last[0])*i/n,last[1]+(p[1]-last[1])*i/n);
+    last=p;
+  }
+};
+cv.onpointerup=e=>{if(drag.has(e.pointerId)&&!two)paintAt(...at(e));drag.delete(e.pointerId);pinch=null;store()};
+cv.onpointercancel=e=>{drag.delete(e.pointerId);pinch=null};
+cv.addEventListener('wheel',e=>{e.preventDefault();zoomTo(e.deltaY<0?1.15:.87,...at(e))},{passive:false});
+$('hint').onclick=()=>{
+  const list=pic.cells.map((c,p)=>c===color&&!fill[p]?p:-1).filter(p=>p>=0);if(!list.length)return;
+  flash=list[Math.random()*list.length|0];
+  const r=cv.getBoundingClientRect();zoom=2.5;ox=r.width/2-(flash%24+.5)*fit*zoom;oy=r.height/2-((flash/24|0)+.5)*fit*zoom;draw();
+};
+$('fit').onclick=reset;$('back').onclick=gallery;$('list').onclick=gallery;
+$('next').onclick=()=>open((num+1)%ART.length);
+addEventListener('resize',()=>{if(pic)reset()});
+addEventListener('pagehide',store);document.addEventListener('visibilitychange',()=>{if(document.hidden)store()});
+gallery();
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+<script src="music.js"></script>
+<script src="menu.js"></script>
+</body></html>

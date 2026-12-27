@@ -1,0 +1,22 @@
+// общее меню игр, выезжает слева по кнопке #navbtn
+(() => {
+  const games = [['./', '🌱', 'Грядки'], ['mahjong.html', '🀄', 'Овощной маджонг'], ['zahvat.html', '🚜', 'Захват огорода'], ['raskraska.html', '🎨', 'Раскраска']];
+  const here = location.pathname.split('/').pop().replace('index.html', '');
+  const style = document.createElement('style');
+  style.textContent = '#shade{position:fixed;inset:0;background:#0008;z-index:1000;display:none}.nav-open #shade{display:block}' +
+    '#drawer{position:fixed;left:0;top:0;bottom:0;width:min(78vw,280px);background:#f3ead7;color:#3d2b1c;z-index:1001;transform:translateX(-105%);visibility:hidden;transition:transform .2s,visibility .2s;padding:calc(env(safe-area-inset-top) + 16px) 12px 12px;display:flex;flex-direction:column;gap:8px;text-align:left}' +
+    '.nav-open #drawer{transform:none;visibility:visible}#drawer a{display:flex;gap:10px;align-items:center;padding:14px 12px;border-radius:12px;text-decoration:none;color:inherit;font-weight:800;background:#e6d8bb}#drawer a.cur{background:#4c7a34;color:#fff}';
+  document.head.appendChild(style);
+  const shade = document.createElement('div'), drawer = document.createElement('nav');
+  shade.id = 'shade'; drawer.id = 'drawer';
+  drawer.innerHTML = '<h2>Во что играем?</h2>' + games.map(([url, icon, name]) =>
+    `<a href="${url}" class="${here === url.replace('./', '') ? 'cur' : ''}"><span>${icon}</span>${name}</a>`).join('');
+  document.body.append(shade, drawer);
+  const toggle = open => {
+    document.body.classList.toggle('nav-open', open);
+    if (open) dispatchEvent(new Event('menuopen'));
+  };
+  document.getElementById('navbtn').onclick = () => toggle(true);
+  shade.onclick = () => toggle(false);
+  addEventListener('keydown', e => { if (e.key === 'Escape') toggle(false) });
+})();

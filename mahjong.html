@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="ru"><head><meta charset="utf-8">
 <title>Овощной маджонг</title>
+<link rel="icon" type="image/png" href="icon-mahjong.png">
+<link rel="apple-touch-icon" href="icon-mahjong.png">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <style>
@@ -22,7 +24,7 @@ button:disabled{opacity:.4}
 #over div{background:#f3ead7;color:#3d2b1c;border-radius:16px;padding:22px;text-align:center;display:grid;gap:10px;width:82vw;max-width:300px}
 #over button{background:#4c7a34;color:#fff}
 </style></head><body>
-<header><a class="btn" href="./" aria-label="К Грядкам">🌱</a><h1>Овощной маджонг</h1><button id="music" aria-label="Музыка">🎵</button></header>
+<header><button id="navbtn" aria-label="Все игры">☰</button><h1>Овощной маджонг</h1><button id="music" aria-label="Музыка">🎵</button></header>
 <div class="bar" id="info"><span id="level"></span><span id="left"></span><span id="time"></span></div>
 <div id="area"></div>
 <div class="bar"><button id="hint"></button><button id="shuffle"></button><button id="undo">↩ Назад</button><button id="restart">Заново</button></div>
@@ -145,10 +147,11 @@ $('undo').onclick=undo;
 $('hint').onclick=()=>{const m=moves();if(!m||!st.hints)return;st.hints--;hintIds=m.map(t=>t.id);sel=null;save();draw()};
 $('restart').onclick=()=>ask('Начать уровень заново?','Текущий расклад пропадёт.','Да',()=>start(st.level),'Отмена',()=>{});
 addEventListener('resize',draw);
-setInterval(()=>{if(!document.hidden&&$('over').style.display!=='grid'&&alive().length){st.time++;clockText();save()}},1000);
+setInterval(()=>{if(!document.hidden&&!document.body.classList.contains('nav-open')&&$('over').style.display!=='grid'&&alive().length){st.time++;clockText();save()}},1000);
 try{const d=JSON.parse(localStorage.getItem(KEY));st=d.st;best=d.best||{}}catch(e){}
 if(st){draw();check()}else start(0);
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 <script src="music.js"></script>
+<script src="menu.js"></script>
 </body></html>

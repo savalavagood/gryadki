@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="ru"><head><meta charset="utf-8">
 <title>Захват огорода</title>
+<link rel="icon" type="image/png" href="icon-zahvat.png">
+<link rel="apple-touch-icon" href="icon-zahvat.png">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <style>
@@ -14,16 +16,18 @@ button,a.btn{font:inherit;font-weight:800;border:0;border-radius:12px;padding:8p
 #menu{position:fixed;inset:0;background:#1d3325ee;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:14px;padding:20px;text-align:center;overflow:auto;z-index:5}
 #menu h1{font-size:32px;color:#ffd84a}#menu p{max-width:320px;font-size:14px;color:#d8e6d3}
 .pick{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}.pick button{border:3px solid transparent}.pick button.sel{border-color:#e8a12f;background:#ffd84a}
+#joy{position:fixed;width:124px;height:124px;border-radius:50%;background:#0005;border:3px solid #fff9;pointer-events:none;transform:translate(-50%,-50%);z-index:1}
+#knob{position:absolute;left:32px;top:32px;width:54px;height:54px;border-radius:50%;background:#f3ead7;box-shadow:0 3px 8px #0008}
 #go{background:#e8a12f;font-size:20px;padding:14px 40px}
 </style></head><body>
 <canvas id="c"></canvas>
-<div id="hud"><button id="pause" aria-label="Пауза">⏸</button><div id="bar"><div id="fill"></div><span id="pct"></span></div><button id="music" aria-label="Музыка">🎵</button></div>
+<div id="joy" hidden><div id="knob"></div></div>
+<div id="hud"><button id="navbtn" aria-label="Все игры">☰</button><button id="pause" aria-label="Пауза">⏸</button><div id="bar"><div id="fill"></div><span id="pct"></span></div><button id="music" aria-label="Музыка">🎵</button></div>
 <div id="menu">
 <h1>🚜 Захват огорода</h1><p id="msg"></p>
-<div class="pick" id="who"></div><div class="pick" id="diff"></div>
+<div class="pick" id="who"></div><div class="pick" id="diff"></div><p>Управление:</p><div class="pick" id="ctrl"></div>
 <button id="go"></button><button id="again" hidden>Уровень 1 заново</button>
-<p>Ведите пальцем, чтобы поворачивать. Выйдите со своей грядки, обведите кусок земли и вернитесь: он ваш. Пересеките чужой след, чтобы выбить соперника. Берегите свой! 💧 ускоряет, 🛡 защищает след.</p>
-<a class="btn" href="./">🌱 К Грядкам</a>
+<p>Поворачивайте джойстиком (на компьютере мышью, стрелками или WASD). Выйдите со своей грядки, обведите кусок земли и вернитесь: он ваш. Пересеките чужой след, чтобы выбить соперника. Берегите свой! 💧 ускоряет, 🛡 защищает след.</p>
 </div>
 <script>
 const $=id=>document.getElementById(id), TAU=Math.PI*2, PX=6, KEY='zahvat1', SPEED=9;
@@ -31,7 +35,7 @@ const HEROES=['🍓','🍋','🥝','🍇','🥕','🍅'];
 const BOTS=['🌽','🍆','🥦','🍑','🍍','🫑','🧅','🍉','🍐','🥔','🍒','🥑','🍄','🎃'];
 const COLORS=['#e8505b','#8e5bd0','#3fa34d','#ff8f5e','#e3b505','#2fa8a0','#b9648f','#e0569b','#8fb339','#a9774f','#c2334d','#5b7fd0','#d96c3b','#f28c28','#4c6ef5'];
 const DIFF=[{name:'Легко',base:.1,grow:.025,extra:-1},{name:'Нормально',base:.3,grow:.05,extra:0},{name:'Сложно',base:.55,grow:.1,extra:2}];
-let save={level:1,diff:1,hero:0,best:1};
+let save={level:1,diff:1,hero:0,best:1,ctrl:0};
 try{Object.assign(save,JSON.parse(localStorage.getItem(KEY)))}catch(e){}
 const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(save))}catch(e){}};
 
@@ -232,7 +236,7 @@ function update(dt){
 
 /* экраны */
 function menu(text,button,again){
-  $('msg').textContent=text;$('go').textContent=button;$('again').hidden=!again;$('menu').style.display='flex';
+  $('msg').textContent=text;$('go').textContent=button;$('again').hidden=!again;$('menu').style.display='flex';drag=null;$('joy').hidden=true;
 }
 function end(win){
   mode=win?'win':'lose';
@@ -243,7 +247,7 @@ let ac;
 function buzz(f){
   try{ac??=new(window.AudioContext||window.webkitAudioContext)();ac.resume();const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.frequency.value=f;g.gain.setValueAtTime(.08,t);g.gain.exponentialRampToValueAtTime(.001,t+.15);o.connect(g);g.connect(ac.destination);o.start();o.stop(t+.15)}catch(e){}
 }
-function start(){setup();mode='play';$('menu').style.display='none'}
+function start(){setup();mode='play';$('menu').style.display='none';rest()}
 
 /* отрисовка */
 const cv=$('c'),g=cv.getContext('2d');
@@ -292,33 +296,47 @@ function frame(t){
   requestAnimationFrame(frame);
 }
 
-/* управление: джойстик в любом месте экрана */
+/* управление: джойстик или свайп (по выбору) */
 let drag=null;
-cv.onpointerdown=e=>{drag={x:e.clientX,y:e.clientY}};
+const joy=$('joy'),knob=$('knob');
+function rest(){
+  joy.hidden=save.ctrl!==0||mode!=='play';
+  joy.style.left=Math.min(100,innerWidth/3)+'px';joy.style.top=(innerHeight-120)+'px';knob.style.transform='';
+}
+cv.onpointerdown=e=>{
+  if(drag||mode!=='play')return;
+  drag={id:e.pointerId,x:e.clientX,y:e.clientY};
+  if(save.ctrl===0){joy.style.left=e.clientX+'px';joy.style.top=e.clientY+'px'}
+};
 addEventListener('pointermove',e=>{
-  if(!drag||mode!=='play')return;
+  if(!drag||e.pointerId!==drag.id||mode!=='play')return;
   const dx=e.clientX-drag.x,dy=e.clientY-drag.y,d=Math.hypot(dx,dy);
+  if(save.ctrl===0){const k=Math.min(1,42/(d||1));knob.style.transform=`translate(${dx*k}px,${dy*k}px)`}
   if(d<8)return;
   me.want=Math.atan2(dy,dx);
-  if(d>40){drag.x=e.clientX-dx/d*40;drag.y=e.clientY-dy/d*40}
+  if(save.ctrl!==0&&d>40){drag.x=e.clientX-dx/d*40;drag.y=e.clientY-dy/d*40}
 });
-addEventListener('pointerup',()=>drag=null);addEventListener('pointercancel',()=>drag=null);
-const ARROWS={ArrowRight:0,ArrowDown:Math.PI/2,ArrowLeft:Math.PI,ArrowUp:-Math.PI/2};
+const release=e=>{if(drag&&(!e||e.pointerId===drag.id)){drag=null;rest()}};
+addEventListener('pointerup',release);addEventListener('pointercancel',release);
+addEventListener('resize',rest);
+addEventListener('menuopen',()=>pause());
+const ARROWS={ArrowRight:0,ArrowDown:Math.PI/2,ArrowLeft:Math.PI,ArrowUp:-Math.PI/2,KeyD:0,KeyS:Math.PI/2,KeyA:Math.PI,KeyW:-Math.PI/2};
 addEventListener('keydown',e=>{if(mode==='play'&&e.code in ARROWS){e.preventDefault();me.want=ARROWS[e.code]}});
 document.addEventListener('touchmove',e=>{if(!e.target.closest('#menu'))e.preventDefault()},{passive:false});
 function pause(){if(mode!=='play')return;mode='pause';menu('Пауза','Продолжить',false)}
 $('pause').onclick=pause;document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
-$('go').onclick=()=>{if(mode==='pause'){mode='play';$('menu').style.display='none'}else start()};
+$('go').onclick=()=>{if(mode==='pause'){mode='play';$('menu').style.display='none';rest()}else start()};
 $('again').onclick=()=>{save.level=1;store();start()};
 function picker(el,list,key){
   list.forEach((label,i)=>{const b=document.createElement('button');b.textContent=label;
-    b.onclick=()=>{save[key]=i;store();mark();if(mode==='pause'){mode='menu';menu('Настройки изменены',`Начать уровень ${save.level}`,save.level>1)}};el.appendChild(b)});
+    b.onclick=()=>{save[key]=i;store();mark();if(mode==='pause'&&key!=='ctrl'){mode='menu';menu('Настройки изменены',`Начать уровень ${save.level}`,save.level>1)}};el.appendChild(b)});
   const mark=()=>[...el.children].forEach((b,i)=>b.className=i===save[key]?'sel':'');mark();
 }
-picker($('who'),HEROES,'hero');picker($('diff'),DIFF.map(d=>d.name),'diff');
+picker($('who'),HEROES,'hero');picker($('diff'),DIFF.map(d=>d.name),'diff');picker($('ctrl'),['🕹 Джойстик','👆 Свайп'],'ctrl');
 menu(save.best>1?`Ваш рекорд: уровень ${save.best}`:'Выберите героя и сложность ботов',`Играть: уровень ${save.level}`,save.level>1);
 requestAnimationFrame(frame);
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 <script src="music.js"></script>
+<script src="menu.js"></script>
 </body></html>

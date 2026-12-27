@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="ru"><head><meta charset="utf-8">
 <title>Грядки</title>
+<link rel="icon" type="image/png" href="icon-gryadki.png">
+<link rel="apple-touch-icon" href="icon-gryadki.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Грядки">
 <meta name="claude:search" content="Грядки — спокойная головоломка без рекламы: перетаскивайте фигуры из овощей на поле 8×8 и собирайте урожай целыми рядами и столбцами. Есть корзина для запасной фигуры, золотые семена и комбо.">
@@ -18,7 +20,7 @@ header button,header a{font-size:18px;padding:6px 9px;border-radius:10px;backgro
 nav{display:flex;gap:4px}
 .sc{text-align:right;font-size:13px}.sc b{font-size:26px;display:block}
 </style>
-<header><h1>🌱 Грядки</h1><nav><a href="mahjong.html" aria-label="Овощной маджонг">🀄</a><a href="zahvat.html" aria-label="Захват огорода">🚜</a><button id="awards" aria-label="Достижения">🏅</button><button id="music" aria-label="Музыка">🎵</button></nav><div class="sc"><b id="score">0</b>рекорд <span id="best">0</span></div></header>
+<header><button id="navbtn" aria-label="Все игры">☰</button><h1>🌱 Грядки</h1><nav><button id="awards" aria-label="Достижения">🏅</button><button id="music" aria-label="Музыка">🎵</button></nav><div class="sc"><b id="score">0</b>рекорд <span id="best">0</span></div></header>
 <style>
 #board{width:var(--w);aspect-ratio:1;display:grid;grid-template:repeat(8,minmax(0,1fr))/repeat(8,minmax(0,1fr));gap:3px;padding:6px;background:#8a5a36;border-radius:14px}
 .c{background:#a8754c;border-radius:6px;display:grid;place-items:center;font-size:calc(var(--w)/13);line-height:1;overflow:hidden}
@@ -332,4 +334,5 @@ window.claude?.hot?.snapshot(()=>({st,best}));
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 </script>
 <script src="music.js"></script>
+<script src="menu.js"></script>
 </body></html>
