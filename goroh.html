@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<script src="theme.js"></script>
+<title>Горох против ящиков</title>
+<link rel="icon" type="image/svg+xml" href="icon-goroh.svg">
+<link rel="apple-touch-icon" href="icon-goroh.png">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="mini.css">
+<style>canvas{touch-action:none;border-radius:16px}</style></head><body>
+<header><button id="navbtn" aria-label="Все игры">☰</button><h1><img src="icon-goroh.svg" alt="" width="24" height="24" style="vertical-align:-5px;border-radius:6px"> Горох против ящиков</h1><button id="music" aria-label="Музыка">🎵</button></header>
+<div class="line" id="info"></div>
+<div id="area"><canvas id="c"></canvas></div>
+<div class="line">Ведите пальцем влево и вправо</div>
+<div id="over" role="dialog"><div><h2 id="ot"></h2><p id="op"></p><button id="ok"></button></div></div>
+<script src="mini.js"></script>
+<script src="stage.js"></script>
+<script>
+const save=load('goroh',{level:1,best:0});
+const W=360,H=520,C=72,HY=330;
+let x,target,path,count,rows,peas,dist,next,score,hitT,finish;
+function start(){
+  x=target=W/2;path=[];count=5;rows=[];peas=[];dist=0;next=260;score=0;hitT=0;finish=2200+save.level*500;
+}
+function row(){
+  const n=save.level,full=Math.random()<.45,open=rnd(5);
+  // в сплошном ряду всегда есть ящик, который по силам
+  for(let i=0;i<5;i++){
+    if(!full&&Math.random()<.6)continue;
+    let v=1+rnd(Math.max(3,Math.round(count*.9)+Math.min(12,n*2)));
+    if(i===open)v=1+rnd(Math.max(1,Math.floor(count*.5)));
+    rows.push({i,y:-C,v});
+  }
+  for(let k=0;k<2;k++)if(Math.random()<.7)peas.push({x:36+rnd(5)*C,y:-C-90-k*40,v:1+rnd(5)});
+}
+function end(win){
+  if(win)save.level++;
+  save.best=Math.max(save.best,score);keep('goroh',save);beep(win?700:130,.3,win?'triangle':'sawtooth');
+  ask(win?'Финиш!':'Горошинки кончились',`Очки ${score} · рекорд ${save.best}`,win?'Дальше':'Ещё раз',start);
+}
+function step(dt){
+  target=Math.max(12,Math.min(W-12,target+S.dx*1.2+S.key*380*dt));
+  x+=Math.max(-520*dt,Math.min(520*dt,target-x));
+  const speed=Math.min(300,170+save.level*8);
+  const block=rows.find(b=>b.y+C>=HY-12&&b.y+C<HY+14&&x>b.i*C&&x<b.i*C+C);
+  if(block){
+    hitT-=dt;
+    if(hitT<=0){hitT=.07;block.v--;count--;score++;beep(200+block.v*8,.04,'square');if(block.v<=0)rows.splice(rows.indexOf(block),1);if(count<=0){count=0;end(false)}}
+    return;
+  }
+  const d=speed*dt;dist+=d;
+  path.unshift({x,d});if(path.length>400)path.pop();
+  rows.forEach(b=>b.y+=d);peas.forEach(p=>p.y+=d);
+  for(const p of peas)if(Math.hypot(p.x-x,p.y-HY)<26){count+=p.v;p.gone=true;beep(700,.08,'sine')}
+  peas=peas.filter(p=>!p.gone&&p.y<H+20);rows=rows.filter(b=>b.y<H);
+  next-=d;if(next<=0&&dist<finish-500){row();next=290+rnd(80)}
+  if(dist>=finish){score+=count*save.level;end(true)}
+}
+function draw(g){
+  g.fillStyle=DARK?'#121214':'#f8f1de';g.fillRect(0,0,W,H);
+  g.fillStyle=DARK?'#ffffff0a':'#8a5a3614';for(let y=dist%80-80;y<H;y+=80)g.fillRect(0,y,W,40);
+  const fy=HY-(finish-dist);
+  if(fy>-30)for(let i=0;i<18;i++){g.fillStyle=i%2?'#222':'#fff';g.fillRect(i*20,fy,20,12);g.fillStyle=i%2?'#fff':'#222';g.fillRect(i*20,fy+12,20,12)}
+  for(const b of rows){
+    g.fillStyle=`hsl(${Math.max(0,110-b.v*4)} 55% 42%)`;g.beginPath();g.roundRect(b.i*C+3,b.y+3,C-6,C-6,10);g.fill();
+    g.fillStyle='#fff';g.font='800 26px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText(b.v,b.i*C+C/2,b.y+C/2);
+  }
+  for(const p of peas){disc(g,p.x,p.y,11,'#8fc93a');g.fillStyle=DARK?'#eee':'#333';g.font='800 14px system-ui';g.textAlign='center';g.fillText('+'+p.v,p.x,p.y-20)}
+  let k=0,acc=0;
+  for(let i=1;i<Math.min(count,14);i++){
+    while(k<path.length&&acc<i*17){acc+=path[k].d;k++}
+    disc(g,path[k-1]?.x??x,HY+i*17,9,i%2?'#7cb342':'#8fc93a');
+  }
+  if(count){
+    disc(g,x,HY,12,'#a4dc4c');
+    for(const s of [-4,4]){disc(g,x+s,HY-3,3.5,'#fff');disc(g,x+s,HY-4,1.7,'#000')}
+    g.fillStyle=DARK?'#fff':'#3d2b1c';g.font='800 16px system-ui';g.textAlign='center';g.fillText(count,x,HY-26);
+  }
+  $('info').textContent=`Ур. ${save.level} · очки ${score} · до финиша ${Math.max(0,Math.ceil((finish-dist)/50))}`;
+}
+const S=stage(W,H,step,draw);
+start();ask('Горох против ящиков','Собирайте горошинки и пробивайте ящики. Число на ящике показывает, сколько горошинок он заберёт.','Начать',start);
+</script>
+<script src="music.js"></script>
+<script src="menu.js"></script>
+</body></html>

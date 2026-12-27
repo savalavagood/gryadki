@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="ru"><head><meta charset="utf-8">
+<script src="theme.js"></script>
 <title>Огород игр</title>
 <link rel="icon" type="image/svg+xml" href="icon-hub.svg">
 <link rel="apple-touch-icon" href="icon-hub.png">
@@ -7,13 +8,15 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-body{background:#f3ead7;color:#3d2b1c;font-family:ui-rounded,system-ui,sans-serif;padding:calc(env(safe-area-inset-top) + 20px) 14px calc(env(safe-area-inset-bottom) + 24px)}
-h1,main{max-width:520px;margin:0 auto}h1{font-size:28px;color:#4c7a34;margin-bottom:16px}
+body{background:var(--bg,#f3ead7);color:var(--fg,#3d2b1c);font-family:ui-rounded,system-ui,sans-serif;padding:calc(env(safe-area-inset-top) + 20px) 14px calc(env(safe-area-inset-bottom) + 24px)}
+h1,main{max-width:520px;margin:0 auto}h1{font-size:28px;color:var(--head,#4c7a34);margin-bottom:16px}
 main{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
-a{display:grid;justify-items:center;gap:6px;padding:16px 8px;border-radius:18px;background:#fffaf0;color:inherit;text-decoration:none;text-align:center}
+a{display:grid;justify-items:center;gap:6px;padding:16px 8px;border-radius:18px;background:var(--card,#fffaf0);color:inherit;text-decoration:none;text-align:center}
 a:active{transform:scale(.96)}img{border-radius:18px}b{font-size:15px}span{font-size:12px;opacity:.65}
+.themebtn{font:inherit;font-weight:700;border:0;border-radius:12px;padding:10px 14px;background:var(--btn,#e6d8bb);color:inherit}
 </style></head><body>
 <h1>Огород игр</h1>
+<p style="max-width:520px;margin:0 auto 12px"><button class="themebtn" onclick="toggleTheme()">🌙 Чёрная тема</button></p>
 <main>
 <a href="gryadki.html"><img src="icon-gryadki.svg" alt="" width="72" height="72"><b>Грядки</b><span>фигуры и ряды</span></a>
 <a href="mahjong.html"><img src="icon-mahjong.svg" alt="" width="72" height="72"><b>Овощной маджонг</b><span>найди пары</span></a>
@@ -28,6 +31,11 @@ a:active{transform:scale(.96)}img{border-radius:18px}b{font-size:15px}span{font-
 <a href="rostok.html"><img src="icon-rostok.svg" alt="" width="72" height="72"><b>Росток</b><span>слияние 4×4</span></a>
 <a href="prygun.html"><img src="icon-prygun.svg" alt="" width="72" height="72"><b>Прыгучий редис</b><span>прыжки вверх</span></a>
 <a href="povtori.html"><img src="icon-povtori.svg" alt="" width="72" height="72"><b>Повтори за огородом</b><span>память</span></a>
+<a href="nora.html"><img src="icon-nora.svg" alt="" width="72" height="72"><b>Крот-обжора</b><span>глотай всё</span></a>
+<a href="spiral.html"><img src="icon-spiral.svg" alt="" width="72" height="72"><b>Помидор на спирали</b><span>вниз по башне</span></a>
+<a href="goroh.html"><img src="icon-goroh.svg" alt="" width="72" height="72"><b>Горох против ящиков</b><span>пробивай числа</span></a>
+<a href="pushka.html"><img src="icon-pushka.svg" alt="" width="72" height="72"><b>Семенная пушка</b><span>толпа семян</span></a>
+<a href="konveyer.html"><img src="icon-konveyer.svg" alt="" width="72" height="72"><b>Урожайный конвейер</b><span>разложи по корзинам</span></a>
 </main>
 <script>if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
 </body></html>

@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<script src="theme.js"></script>
+<title>Урожайный конвейер</title>
+<link rel="icon" type="image/svg+xml" href="icon-konveyer.svg">
+<link rel="apple-touch-icon" href="icon-konveyer.png">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="mini.css">
+<style>canvas{touch-action:none;border-radius:16px}</style></head><body>
+<header><button id="navbtn" aria-label="Все игры">☰</button><h1><img src="icon-konveyer.svg" alt="" width="24" height="24" style="vertical-align:-5px;border-radius:6px"> Урожайный конвейер</h1><button id="music" aria-label="Музыка">🎵</button></header>
+<div class="line" id="info"></div>
+<div id="area"><canvas id="c"></canvas></div>
+<div class="line">Нажимайте на верхние ящики: плоды поедут к корзинам</div>
+<div id="over" role="dialog"><div><h2 id="ot"></h2><p id="op"></p><button id="ok"></button></div></div>
+<script src="mini.js"></script>
+<script src="stage.js"></script>
+<script>
+const save=load('konveyer',{level:1});
+const W=360,H=540,FRUIT=['🍎','🍋','🍇','🥕','🍆','🥦','🍓','🌽'],COLOR=['#d94a45','#e8c12f','#8e5bd0','#f28c28','#6d3f7f','#3f8f45','#e0569b','#c99a1e'];
+const CAP=24,LOOP=920,LEFT=30,TOP=170,BW=300,BH=160;
+let cols,lanes,belt,queue,move,stuck;
+function start(){
+  const n=save.level,kinds=Math.min(8,3+Math.floor((n-1)/2)),rows=Math.min(5,3+Math.floor((n-1)/3));
+  const crates=[];for(let i=0;i<rows*4;i++)crates.push(i%kinds);
+  crates.sort(()=>Math.random()-.5);
+  cols=[0,1,2,3].map(i=>crates.slice(i*rows,(i+1)*rows));
+  // корзины идут в порядке одного из решений, слегка перемешанном, поэтому уровень всегда проходим
+  const left=cols.map(c=>[...c]),order=[];
+  while(left.some(c=>c.length)){const c=left.filter(c=>c.length);const k=c[rnd(c.length)].pop();order.push(k,k)}
+  const mix=Math.min(6,1+Math.floor(n/2));
+  for(let i=0;i<order.length;i++){const j=Math.min(order.length-1,i+rnd(mix));[order[i],order[j]]=[order[j],order[i]]}
+  lanes=[[],[],[],[]];order.forEach((k,i)=>lanes[i%4].push({k,n:0}));
+  belt=[];queue=[];move=0;stuck=0;
+}
+function end(win){
+  if(win){save.level++;keep('konveyer',save)}
+  beep(win?700:130,.3,win?'triangle':'sawtooth');
+  ask(win?'Всё разложено!':'Конвейер забит',win?`Уровень ${save.level-1} пройден`:'Подумайте, какие корзины стоят первыми',win?'Дальше':'Ещё раз',start);
+}
+// точка на прямоугольной ленте по пройденному пути
+function spot(d){
+  d=((d%LOOP)+LOOP)%LOOP;
+  if(d<BW)return[LEFT+d,TOP];d-=BW;
+  if(d<BH)return[LEFT+BW,TOP+d];d-=BH;
+  if(d<BW)return[LEFT+BW-d,TOP+BH];d-=BW;
+  return[LEFT,TOP+BH-d];
+}
+const laneX=i=>LEFT+38+i*75;
+function tap(x,y){
+  if(paused)return;
+  const i=Math.floor((x-20)/80);if(i<0||i>3||y<362||!cols[i].length)return;
+  if(belt.length+queue.length+6>CAP){beep(150,.15,'square');return}
+  const k=cols[i].pop();for(let j=0;j<6;j++)queue.push(k);beep(400,.08,'sine');
+}
+function step(dt){
+  const d=190*dt;move+=d;
+  // вход на ленту снизу, по очереди
+  if(queue.length&&belt.every(f=>Math.abs((((f.d-600)%LOOP)+LOOP)%LOOP-0)>30&&(((f.d-600)%LOOP)+LOOP)%LOOP<LOOP-30))belt.push({k:queue.shift(),d:600});
+  for(const f of belt){
+    const old=f.d;f.d+=d;
+    for(let i=0;i<4;i++){
+      const at=laneX(i)-LEFT,b=lanes[i][0];
+      if(!b||b.k!==f.k||b.n>=3)continue;
+      if(Math.floor((f.d-at)/LOOP)>Math.floor((old-at)/LOOP)){f.gone=true;b.n++;beep(600+b.n*120,.07,'sine');break}
+    }
+  }
+  belt=belt.filter(f=>!f.gone);
+  for(const l of lanes)if(l[0]&&l[0].n>=3)l.shift();
+  if(!cols.some(c=>c.length)&&!belt.length&&!queue.length){end(true);return}
+  // тупик: ничего с ленты не подходит и новый ящик не помещается
+  const wanted=new Set(lanes.map(l=>l[0]?.k));
+  const dead=!queue.length&&!belt.some(f=>wanted.has(f.k))&&(belt.length+6>CAP||!cols.some(c=>c.length));
+  stuck=dead?stuck+dt:0;if(stuck>1.2)end(false);
+}
+function draw(g){
+  g.fillStyle=DARK?'#121214':'#f8f1de';g.fillRect(0,0,W,H);
+  lanes.forEach((l,i)=>{
+    for(let j=Math.min(2,l.length-1);j>=0;j--){
+      const b=l[j],x=laneX(i),y=110-j*42,w=j?48:62,h=j?30:44;
+      g.fillStyle=COLOR[b.k];g.globalAlpha=j?.55:1;g.beginPath();g.roundRect(x-w/2,y-h/2,w,h,[4,4,14,14]);g.fill();g.globalAlpha=1;
+      emoji(g,FRUIT[b.k],x,y,j?18:22);
+      if(!j)for(let k=0;k<3;k++)disc(g,x-14+k*14,y+30,4,k<b.n?COLOR[b.k]:'#8886');
+    }
+  });
+  g.strokeStyle=DARK?'#2e2e34':'#cbb98f';g.lineWidth=30;g.lineJoin='round';g.strokeRect(LEFT,TOP,BW,BH);
+  g.strokeStyle='#8886';g.lineWidth=2;g.setLineDash([8,14]);g.lineDashOffset=-move;g.strokeRect(LEFT,TOP,BW,BH);g.setLineDash([]);
+  for(const f of belt){const[x,y]=spot(f.d);emoji(g,FRUIT[f.k],x,y,22)}
+  const full=belt.length+queue.length;
+  g.fillStyle=full+6>CAP?'#d94a45':DARK?'#ece8df':'#3d2b1c';g.font='800 22px system-ui';g.textAlign='center';g.textBaseline='middle';
+  g.fillText(`${full} / ${CAP}`,W/2,TOP+BH/2);
+  cols.forEach((c,i)=>{
+    for(let j=c.length-1,row=0;j>=0;j--,row++){
+      const x=24+i*80,y=362+row*34,h=row?30:40,yy=row?y+8:y;
+      g.fillStyle=COLOR[c[j]];g.globalAlpha=row?.55:1;g.beginPath();g.roundRect(x,yy,72,h,8);g.fill();g.globalAlpha=1;
+      emoji(g,FRUIT[c[j]],x+36,yy+h/2,row?18:26);
+    }
+  });
+  $('info').textContent=`Уровень ${save.level} · ящиков осталось ${cols.reduce((a,c)=>a+c.length,0)}`;
+}
+const S=stage(W,H,step,draw);
+S.tap=tap;
+start();ask('Урожайный конвейер','Выпускайте плоды из ящиков на ленту. Они сами прыгают в корзины своего вида. Не забейте конвейер.','Начать',start);
+</script>
+<script src="music.js"></script>
+<script src="menu.js"></script>
+</body></html>

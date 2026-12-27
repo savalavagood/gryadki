@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="ru"><head><meta charset="utf-8">
+<script src="theme.js"></script>
 <title>Овощной маджонг</title>
 <link rel="icon" type="image/svg+xml" href="icon-mahjong.svg">
 <link rel="apple-touch-icon" href="icon-mahjong.png">
@@ -7,10 +8,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
-body{background:#2f5d46;color:#fff;font-family:ui-rounded,system-ui,sans-serif;height:100dvh;overflow:hidden;display:flex;flex-direction:column;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top) + 8px) 8px calc(env(safe-area-inset-bottom) + 8px);touch-action:manipulation}
+body{background:var(--bg,#2f5d46);color:#fff;font-family:ui-rounded,system-ui,sans-serif;height:100dvh;overflow:hidden;display:flex;flex-direction:column;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top) + 8px) 8px calc(env(safe-area-inset-bottom) + 8px);touch-action:manipulation}
 header,.bar{width:100%;max-width:560px;display:flex;justify-content:space-between;align-items:center;gap:6px}
 h1{font-size:19px;flex:1}
-button,a.btn{font:inherit;font-weight:700;border:0;border-radius:10px;padding:9px 11px;background:#f3ead7;color:#3d2b1c;text-decoration:none;touch-action:manipulation}
+button,a.btn{font:inherit;font-weight:700;border:0;border-radius:10px;padding:9px 11px;background:var(--btn,#f3ead7);color:var(--fg,#3d2b1c);text-decoration:none;touch-action:manipulation}
 button:disabled{opacity:.4}
 .bar{justify-content:center}
 #info{font-size:14px;justify-content:space-between}
@@ -21,7 +22,7 @@ button:disabled{opacity:.4}
 .t.sel{background:#ffd84a}
 .t.hint{background:#9fe07a}
 #over{position:fixed;inset:0;background:#000a;display:none;place-items:center;z-index:999}
-#over div{background:#f3ead7;color:#3d2b1c;border-radius:16px;padding:22px;text-align:center;display:grid;gap:10px;width:82vw;max-width:300px}
+#over div{background:var(--bg,#f3ead7);color:var(--fg,#3d2b1c);border-radius:16px;padding:22px;text-align:center;display:grid;gap:10px;width:82vw;max-width:300px}
 #over button{background:#4c7a34;color:#fff}
 </style></head><body>
 <header><button id="navbtn" aria-label="Все игры">☰</button><h1>Овощной маджонг</h1><button id="music" aria-label="Музыка">🎵</button></header>

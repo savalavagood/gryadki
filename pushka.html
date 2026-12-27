@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<script src="theme.js"></script>
+<title>Семенная пушка</title>
+<link rel="icon" type="image/svg+xml" href="icon-pushka.svg">
+<link rel="apple-touch-icon" href="icon-pushka.png">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="mini.css">
+<style>canvas{touch-action:none;border-radius:16px}</style></head><body>
+<header><button id="navbtn" aria-label="Все игры">☰</button><h1><img src="icon-pushka.svg" alt="" width="24" height="24" style="vertical-align:-5px;border-radius:6px"> Семенная пушка</h1><button id="music" aria-label="Музыка">🎵</button></header>
+<div class="line" id="info"></div>
+<div id="area"><canvas id="c"></canvas></div>
+<div class="line">Держите палец: пушка стреляет и едет за ним</div>
+<div id="over" role="dialog"><div><h2 id="ot"></h2><p id="op"></p><button id="ok"></button></div></div>
+<script src="mini.js"></script>
+<script src="stage.js"></script>
+<script>
+const save=load('pushka',{level:1});
+const W=360,H=520;
+let x,seeds,pests,gates,hp,max,shot,wave,t;
+function start(){
+  const n=save.level;x=W/2;seeds=[];pests=[];shot=0;wave=2.5;t=0;
+  hp=max=100+n*30;
+  gates=[{x:30,y:300,w:96,vx:45,op:2}];
+  gates.push({x:200,y:190,w:92,vx:-(40+Math.min(60,n*6)),op:n%3===0?3:2});
+}
+function end(win){
+  if(win){save.level++;keep('pushka',save)}
+  beep(win?700:130,.3,win?'triangle':'sawtooth');
+  ask(win?'Гнездо разбито!':'Жуки добрались до грядки',win?`Уровень ${save.level-1} пройден`:'Попробуйте ещё раз',win?'Дальше':'Ещё раз',start);
+}
+function step(dt){
+  t+=dt;const n=save.level;
+  if(S.down)x+=Math.max(-460*dt,Math.min(460*dt,S.x-x));
+  x=Math.max(20,Math.min(W-20,x+S.key*380*dt));
+  shot-=dt;
+  if((S.down||S.key)&&shot<=0&&seeds.length<220){shot=.13;seeds.push({x:x+rnd(9)-4,y:H-60,used:0});beep(500,.02,'sine')}
+  wave-=dt;
+  if(wave<=0){
+    wave=Math.max(2.2,4.5-n*.15);
+    const k=Math.min(30,4+n+Math.floor(t/5)),cx=50+rnd(W-100);
+    for(let i=0;i<k;i++)pests.push({x:cx+rnd(70)-35,y:60-rnd(40)});
+  }
+  for(const q of gates){q.x+=q.vx*dt;if(q.x<0||q.x>W-q.w){q.vx*=-1;q.x=Math.max(0,Math.min(W-q.w,q.x))}}
+  const born=[];
+  for(const s of seeds){
+    s.y-=260*dt;
+    gates.forEach((q,i)=>{
+      if(s.used&(1<<i)||s.y>q.y||s.y<q.y-12||s.x<q.x||s.x>q.x+q.w)return;
+      s.used|=1<<i;
+      const extra=q.op-1;
+      for(let k=0;k<extra&&seeds.length+born.length<220;k++)born.push({x:Math.max(4,Math.min(W-4,s.x+rnd(31)-15)),y:s.y-rnd(14),used:s.used});
+    });
+    if(s.y<62){s.gone=true;hp--}
+  }
+  seeds.push(...born);
+  const speed=Math.min(60,30+n*2);
+  for(const p of pests){
+    p.y+=speed*dt;
+    for(const s of seeds)if(!s.gone&&Math.abs(s.x-p.x)<12&&Math.abs(s.y-p.y)<12){s.gone=p.gone=true;break}
+    if(!p.gone&&p.y>H-55){end(false);p.gone=true;break}
+  }
+  seeds=seeds.filter(s=>!s.gone);pests=pests.filter(p=>!p.gone);
+  if(hp<=0&&!paused){hp=0;end(true)}
+}
+function draw(g){
+  g.fillStyle=DARK?'#141812':'#cfe3a4';g.fillRect(0,0,W,H);
+  g.fillStyle=DARK?'#23262a':'#e6d8bb';g.fillRect(0,H-55,W,55);
+  g.fillStyle='#6b3f2a';g.beginPath();g.roundRect(100,8,160,54,16);g.fill();
+  g.fillStyle='#0008';g.fillRect(115,44,130,9);g.fillStyle='#e53935';g.fillRect(115,44,130*hp/max,9);
+  g.fillStyle='#fff';g.font='800 16px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText('Гнездо '+hp,180,28);
+  for(const q of gates){
+    g.fillStyle=q.op>2?'#2fa8a0cc':'#5b7fd0cc';g.beginPath();g.roundRect(q.x,q.y-14,q.w,28,8);g.fill();
+    g.fillStyle='#fff';g.font='800 20px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText('×'+q.op,q.x+q.w/2,q.y);
+  }
+  for(const s of seeds)disc(g,s.x,s.y,5,'#f2a900');
+  for(const p of pests){disc(g,p.x,p.y,7,'#c2334d');disc(g,p.x,p.y+5,4,DARK?'#eee':'#222')}
+  g.fillStyle='#4c7a34';g.beginPath();g.roundRect(x-11,H-70,22,30,6);g.fill();
+  disc(g,x-14,H-34,11,'#8a5a36');disc(g,x+14,H-34,11,'#8a5a36');disc(g,x,H-42,14,'#7cb342');
+  $('info').textContent=`Уровень ${save.level} · семян в полёте ${seeds.length}`;
+}
+const S=stage(W,H,step,draw);
+start();ask('Семенная пушка','Стреляйте семенами через ворота, чтобы их стало больше. Разбейте гнездо и не пустите жуков к себе.','Начать',start);
+</script>
+<script src="music.js"></script>
+<script src="menu.js"></script>
+</body></html>

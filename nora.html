@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<script src="theme.js"></script>
+<title>Крот-обжора</title>
+<link rel="icon" type="image/svg+xml" href="icon-nora.svg">
+<link rel="apple-touch-icon" href="icon-nora.png">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="mini.css">
+<style>canvas{touch-action:none;border-radius:16px}</style></head><body>
+<header><button id="navbtn" aria-label="Все игры">☰</button><h1><img src="icon-nora.svg" alt="" width="24" height="24" style="vertical-align:-5px;border-radius:6px"> Крот-обжора</h1><button id="music" aria-label="Музыка">🎵</button></header>
+<div class="line" id="info"></div>
+<div id="area"><canvas id="c"></canvas></div>
+<div class="line">Ведите пальцем: нора глотает всё, что меньше неё</div>
+<div id="over" role="dialog"><div><h2 id="ot"></h2><p id="op"></p><button id="ok"></button></div></div>
+<script src="mini.js"></script>
+<script src="stage.js"></script>
+<script>
+const save=load('nora',{level:1});
+const VIEW=360,WORLD=900,KINDS=[['🍓',9,1],['🍎',12,2],['🥕',15,3],['🎃',23,8],['🌳',34,20],['🏠',52,60]];
+let items,holes,time,goal,joy=null;
+function start(){
+  const n=save.level;time=60;
+  items=[];
+  KINDS.forEach(([e,r,v],i)=>{for(let k=0;k<[60,45,36,18,9,4][i];k++)items.push({e,r,v,x:40+rnd(WORLD-80),y:40+rnd(WORLD-80),fall:0})});
+  holes=[{x:WORLD/2,y:WORLD/2,r:16,score:0,me:true,color:'#e8a12f'}];
+  const bots=Math.min(3,Math.floor(n/2));
+  for(let i=0;i<bots;i++)holes.push({x:i%2?100:WORLD-100,y:i<2?100:WORLD-100,r:16,score:0,color:['#5b7fd0','#e0569b','#2fa8a0'][i],aim:null,speed:Math.min(150,80+n*5)});
+  goal=Math.min(700,200+n*40);
+}
+function move(h,dx,dy,dt,sp){const l=Math.hypot(dx,dy);if(l<1)return;h.x=Math.max(0,Math.min(WORLD,h.x+dx/l*sp*dt));h.y=Math.max(0,Math.min(WORLD,h.y+dy/l*sp*dt))}
+function step(dt){
+  time-=dt;
+  const me=holes[0];
+  if(S.down&&joy)move(me,S.x-joy.x,S.y-joy.y,dt,170+me.r);
+  if(S.key)move(me,S.key,0,dt,170+me.r);
+  for(const h of holes){
+    if(h.me)continue;
+    if(!h.aim||h.aim.gone||h.aim.r>h.r*.95||Math.random()<dt*.3){
+      let best=null,bd=1e9;
+      for(let k=0;k<25;k++){const it=items[rnd(items.length)];if(!it||it.r>h.r*.95)continue;const d=Math.hypot(it.x-h.x,it.y-h.y)/it.v;if(d<bd){bd=d;best=it}}
+      h.aim=best;
+    }
+    if(h.aim)move(h,h.aim.x-h.x,h.aim.y-h.y,dt,h.speed);
+  }
+  for(const it of items){
+    if(it.gone)continue;
+    if(it.fall){it.fall+=dt*4;if(it.fall>=1)it.gone=true;continue}
+    for(const h of holes)if(it.r<h.r*.95&&Math.hypot(it.x-h.x,it.y-h.y)<h.r-it.r*.35){
+      it.fall=.01;h.score+=it.v;h.r=Math.min(110,Math.sqrt(256+h.score*17));
+      if(h.me)beep(300+rnd(200),.05,'sine');break;
+    }
+  }
+  items=items.filter(i=>!i.gone);
+  if(time<=0){
+    time=0;
+    const first=holes.every(h=>h.me||h.score<me.score),win=me.score>=goal&&first;
+    if(win){save.level++;keep('nora',save)}
+    beep(win?700:130,.3);
+    ask(win?'Всё проглочено!':'Время вышло',win?`Собрано ${me.score}`:me.score<goal?`Собрано ${me.score} из ${goal}`:'Другой крот съел больше',win?'Дальше':'Ещё раз',start);
+  }
+}
+function draw(g){
+  const me=holes[0],z=Math.max(.55,1-(me.r-16)/160),span=VIEW/z;
+  g.fillStyle=DARK?'#050506':'#5d7a45';g.fillRect(0,0,VIEW,480);
+  g.save();g.translate(VIEW/2,240);g.scale(z,z);g.translate(-me.x,-me.y);
+  g.fillStyle=DARK?'#1c2119':'#b7d98a';g.fillRect(0,0,WORLD,WORLD);
+  g.fillStyle=DARK?'#ffffff08':'#ffffff26';for(let x=0;x<WORLD;x+=100)for(let y=(x/100%2)*100;y<WORLD;y+=200)g.fillRect(x,y,100,100);
+  for(const h of holes){disc(g,h.x,h.y,h.r+4,h.color);disc(g,h.x,h.y,h.r,'#14100c')}
+  for(const it of items){
+    if(Math.abs(it.x-me.x)>span/2+60||Math.abs(it.y-me.y)>240/z+60)continue;
+    emoji(g,it.e,it.x,it.y,it.r*2*(1-it.fall*.8));
+  }
+  g.restore();
+  if(S.down&&joy){disc(g,joy.x,joy.y,34,'#0003');disc(g,joy.x+Math.max(-30,Math.min(30,S.x-joy.x)),joy.y+Math.max(-30,Math.min(30,S.y-joy.y)),16,'#fffc')}
+  $('info').textContent=`Ур. ${save.level} · ⏱️ ${Math.ceil(time)} · ${me.score}/${goal}`+(holes.length>1?` · соперники до ${Math.max(...holes.slice(1).map(h=>h.score))}`:'');
+}
+const S=stage(VIEW,480,step,draw);
+S.tap=(x,y)=>joy={x,y};
+start();ask('Крот-обжора','За минуту соберите нужное количество и обгоните других кротов.','Начать',start);
+</script>
+<script src="music.js"></script>
+<script src="menu.js"></script>
+</body></html>

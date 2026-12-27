@@ -1,12 +1,13 @@
 <!DOCTYPE html>
 <html lang="ru"><head><meta charset="utf-8">
+<script src="theme.js"></script>
 <title>Гусеница</title>
 <link rel="icon" type="image/svg+xml" href="icon-gusenica.svg">
 <link rel="apple-touch-icon" href="icon-gusenica.png">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="mini.css">
-<style>body{max-width:none}#area{max-width:800px;background:#33553d;border-radius:14px;overflow:hidden}canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}#boost{position:absolute;right:12px;bottom:12px;width:74px;height:74px;border-radius:50%;background:#ffd84a;touch-action:none;z-index:1}</style></head><body>
+<style>body{max-width:none}#area{max-width:800px;background:var(--card,#33553d);border-radius:14px;overflow:hidden}canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}#boost{position:absolute;right:12px;bottom:12px;width:74px;height:74px;border-radius:50%;background:#ffd84a;touch-action:none;z-index:1}</style></head><body>
 <header><button id="navbtn" aria-label="Все игры">☰</button><h1><img src="icon-gusenica.svg" alt="" width="24" height="24" style="vertical-align:-5px;border-radius:6px"> Гусеница</h1><button id="music" aria-label="Музыка">🎵</button></header>
 <div class="line" id="info"></div>
 <div id="area"><canvas id="c"></canvas><button id="boost" aria-label="Ускорение">⚡</button></div>
@@ -96,8 +97,8 @@ function step(dt){
 function draw(){
   zoom+=(Math.max(.55,1-me.size/900)-zoom)*.05;
   const z=zoom,ox=W/2-me.x*z,oy=H/2-me.y*z,seen=(x,y)=>x>-40&&y>-40&&x<W+40&&y<H+40;
-  g.fillStyle='#1f3326';g.fillRect(0,0,W,H);
-  g.fillStyle='#3d6347';g.beginPath();g.arc(ox,oy,WORLD*z,0,TAU);g.fill();
+  g.fillStyle=DARK?'#050506':'#1f3326';g.fillRect(0,0,W,H);
+  g.fillStyle=DARK?'#17171a':'#3d6347';g.beginPath();g.arc(ox,oy,WORLD*z,0,TAU);g.fill();
   g.fillStyle='#ffffff10';
   const gap=80*z;for(let x=((ox%gap)+gap)%gap;x<W;x+=gap)for(let y=((oy%gap)+gap)%gap;y<H;y+=gap)g.fillRect(x,y,4,4);
   for(const f of food){const x=ox+f.x*z,y=oy+f.y*z;if(!seen(x,y))continue;g.fillStyle=f.c;g.beginPath();g.arc(x,y,(3+f.v*1.6)*z,0,TAU);g.fill()}
