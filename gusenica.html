@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<title>Гусеница</title>
+<link rel="icon" type="image/svg+xml" href="icon-gusenica.svg">
+<link rel="apple-touch-icon" href="icon-gusenica.png">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="mini.css">
+<style>body{max-width:none}#area{max-width:800px;background:#33553d;border-radius:14px;overflow:hidden}canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}#boost{position:absolute;right:12px;bottom:12px;width:74px;height:74px;border-radius:50%;background:#ffd84a;touch-action:none;z-index:1}</style></head><body>
+<header><button id="navbtn" aria-label="Все игры">☰</button><h1><img src="icon-gusenica.svg" alt="" width="24" height="24" style="vertical-align:-5px;border-radius:6px"> Гусеница</h1><button id="music" aria-label="Музыка">🎵</button></header>
+<div class="line" id="info"></div>
+<div id="area"><canvas id="c"></canvas><button id="boost" aria-label="Ускорение">⚡</button></div>
+<div class="line"><button id="diff"></button><span>Не врезайтесь в других гусениц</span></div>
+<div id="over" role="dialog"><div><h2 id="ot"></h2><p id="op"></p><button id="ok"></button></div></div>
+<script src="mini.js"></script>
+<script>
+const TAU=Math.PI*2,WORLD=1300,FOOD=['#e53935','#fb8c00','#fdd835','#8e24aa','#ec6fa0'],SKIN=['#7cb342','#e8505b','#8e5bd0','#ff8f5e','#e3b505','#2fa8a0','#e0569b','#5b7fd0'];
+const LEVEL=[{n:'Легко',bots:8,skill:.45},{n:'Нормально',bots:11,skill:.75},{n:'Сложно',bots:14,skill:1}];
+const save=load('gusenica',{best:0,diff:1});
+const c=$('c'),g=c.getContext('2d');
+let W,H,snakes,food,me,boost=false,drag=null,zoom=1;
+function fit(){const r=c.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1);W=r.width;H=r.height;c.width=W*d;c.height=H*d;g.setTransform(d,0,0,d,0,0)}
+const inWorld=(r=WORLD-40)=>{const a=Math.random()*TAU,d=Math.sqrt(Math.random())*r;return[Math.cos(a)*d,Math.sin(a)*d]};
+const pellet=(x,y,v=1)=>({x,y,v,c:FOOD[rnd(FOOD.length)]});
+const radius=s=>9+Math.min(14,s.size/45);
+function snake(human,i){
+  let x=0,y=0;
+  // появляемся подальше от других
+  for(let n=0;n<30&&!human;n++){[x,y]=inWorld(WORLD-200);if(!me||Math.hypot(x-me.x,y-me.y)>500)break}
+  const a=Math.random()*TAU,size=human?20:20+rnd(80);
+  const s={human,x,y,a,want:a,size,path:[],skin:human?0:1+i%(SKIN.length-1),think:0,safe:2,dead:false};
+  for(let k=0;k<size*.6;k++)s.path.push([x-Math.cos(a)*k*4,y-Math.sin(a)*k*4]);
+  return s;
+}
+function start(){
+  boost=false;drag=null;me=snake(true,0);
+  snakes=[me,...Array.from({length:LEVEL[save.diff].bots},(_,i)=>snake(false,i))];
+  food=Array.from({length:450},()=>pellet(...inWorld()));
+}
+function die(s,by){
+  s.dead=true;
+  for(let k=0;k<s.path.length;k+=3)food.push(pellet(s.path[k][0]+rnd(14)-7,s.path[k][1]+rnd(14)-7,2));
+  if(s===me){
+    const score=Math.floor(me.size);save.best=Math.max(save.best,score);keep('gusenica',save);beep(130,.4,'sawtooth');
+    ask('Гусеницу поймали',`Длина ${score} · рекорд ${save.best}`,'Ещё раз',start);
+  }else if(by===me)beep(700,.2);
+}
+// опасна ли точка: чужое тело или край
+function blocked(s,x,y,pad){
+  if(Math.hypot(x,y)>WORLD-pad)return true;
+  for(const o of snakes){
+    if(o===s||o.dead)continue;
+    const d=radius(o)+pad;
+    for(let k=0;k<o.path.length;k+=3)if(Math.abs(o.path[k][0]-x)<d&&Math.abs(o.path[k][1]-y)<d&&Math.hypot(o.path[k][0]-x,o.path[k][1]-y)<d)return o;
+  }
+  return false;
+}
+function think(s,dt){
+  if((s.think-=dt)>0)return;
+  const skill=LEVEL[save.diff].skill;
+  s.think=.1+(1-skill)*.25;
+  let best=null,bd=350;
+  for(let k=rnd(3);k<food.length;k+=3){const f=food[k],d=Math.hypot(f.x-s.x,f.y-s.y)/f.v;if(d<bd){bd=d;best=f}}
+  if(best)s.want=Math.atan2(best.y-s.y,best.x-s.x);else if(Math.random()<.2)s.want+=Math.random()*2-1;
+  const look=40+skill*70,free=a=>[.4,.7,1].every(k=>!blocked(s,s.x+Math.cos(a)*look*k,s.y+Math.sin(a)*look*k,radius(s)+4));
+  if(!free(s.want))for(const d of [.7,-.7,1.4,-1.4,2.2,-2.2,3.1])if(free(s.want+d)){s.want+=d;break}
+}
+function step(dt){
+  for(const s of snakes){
+    if(s.dead)continue;
+    if(!s.human)think(s,dt);
+    s.safe-=dt;
+    const turn=(s.human?5:2.5+LEVEL[save.diff].skill*2)*dt,d=Math.atan2(Math.sin(s.want-s.a),Math.cos(s.want-s.a));
+    s.a+=Math.max(-turn,Math.min(turn,d));
+    const fast=s.human&&boost&&s.size>25;
+    const v=(fast?230:s.human?135:110+LEVEL[save.diff].skill*20)*dt;
+    if(fast){s.size-=dt*7;if(Math.random()<dt*7)food.push(pellet(...s.path[s.path.length-1]))}
+    s.x+=Math.cos(s.a)*v;s.y+=Math.sin(s.a)*v;
+    // точки тела кладём строго через 4 пикселя
+    let [px,py]=s.path[0],dist=Math.hypot(s.x-px,s.y-py);
+    while(dist>=4){px+=(s.x-px)*4/dist;py+=(s.y-py)*4/dist;s.path.unshift([px,py]);dist-=4}
+    const len=Math.floor(s.size*.6)+6;
+    if(s.path.length>len)s.path.length=len;
+    const r=radius(s);
+    for(let k=food.length-1;k>=0;k--){
+      const f=food[k],dx=f.x-s.x,dy=f.y-s.y;
+      if(Math.abs(dx)<r+10&&Math.abs(dy)<r+10){s.size+=f.v;food.splice(k,1);if(s.human&&Math.random()<.3)beep(500+rnd(200),.04,'sine')}
+    }
+    const hit=blocked(s,s.x,s.y,r*.45);
+    if(hit&&s.safe<=0)die(s,hit);
+    if(me.dead)return;
+  }
+  snakes.forEach((s,i)=>{if(s.dead&&i)snakes[i]=snake(false,i)});
+  while(food.length<450)food.push(pellet(...inWorld()));
+}
+function draw(){
+  zoom+=(Math.max(.55,1-me.size/900)-zoom)*.05;
+  const z=zoom,ox=W/2-me.x*z,oy=H/2-me.y*z,seen=(x,y)=>x>-40&&y>-40&&x<W+40&&y<H+40;
+  g.fillStyle='#1f3326';g.fillRect(0,0,W,H);
+  g.fillStyle='#3d6347';g.beginPath();g.arc(ox,oy,WORLD*z,0,TAU);g.fill();
+  g.fillStyle='#ffffff10';
+  const gap=80*z;for(let x=((ox%gap)+gap)%gap;x<W;x+=gap)for(let y=((oy%gap)+gap)%gap;y<H;y+=gap)g.fillRect(x,y,4,4);
+  for(const f of food){const x=ox+f.x*z,y=oy+f.y*z;if(!seen(x,y))continue;g.fillStyle=f.c;g.beginPath();g.arc(x,y,(3+f.v*1.6)*z,0,TAU);g.fill()}
+  for(const s of [...snakes].reverse()){
+    const r=radius(s)*z;
+    g.globalAlpha=s.safe>0?.6:1;
+    for(let k=s.path.length-1;k>=0;k-=3){
+      const x=ox+s.path[k][0]*z,y=oy+s.path[k][1]*z;if(!seen(x,y))continue;
+      g.fillStyle=SKIN[s.skin];g.beginPath();g.arc(x,y,r,0,TAU);g.fill();
+      g.fillStyle='#ffffff30';g.beginPath();g.arc(x-r*.25,y-r*.3,r*.4,0,TAU);g.fill();
+    }
+    const x=ox+s.x*z,y=oy+s.y*z;
+    if(seen(x,y)){
+      g.fillStyle=SKIN[s.skin];g.beginPath();g.arc(x,y,r*1.1,0,TAU);g.fill();
+      for(const side of [-.6,.6]){
+        const ex=x+Math.cos(s.a+side)*r*.6,ey=y+Math.sin(s.a+side)*r*.6;
+        g.fillStyle='#fff';g.beginPath();g.arc(ex,ey,r*.34,0,TAU);g.fill();
+        g.fillStyle='#000';g.beginPath();g.arc(ex+Math.cos(s.a)*r*.1,ey+Math.sin(s.a)*r*.1,r*.18,0,TAU);g.fill();
+        g.strokeStyle=SKIN[s.skin];g.lineWidth=2;g.beginPath();g.moveTo(x+Math.cos(s.a+side)*r,y+Math.sin(s.a+side)*r);g.lineTo(x+Math.cos(s.a+side*.7)*r*1.9,y+Math.sin(s.a+side*.7)*r*1.9);g.stroke();
+      }
+    }
+    g.globalAlpha=1;
+  }
+  const m=70,mx=W-m-8,my=8;
+  g.fillStyle='#0007';g.beginPath();g.arc(mx+m/2,my+m/2,m/2,0,TAU);g.fill();
+  for(const s of snakes){g.fillStyle=s===me?'#fff':SKIN[s.skin];g.fillRect(mx+m/2+s.x/WORLD*m/2-2,my+m/2+s.y/WORLD*m/2-2,4,4)}
+  if(drag){
+    const dx=drag.cx-drag.x,dy=drag.cy-drag.y,k=Math.min(1,36/(Math.hypot(dx,dy)||1));
+    g.fillStyle='#0004';g.strokeStyle='#fff8';g.lineWidth=2;g.beginPath();g.arc(drag.x,drag.y,50,0,TAU);g.fill();g.stroke();
+    g.fillStyle='#f3ead7';g.beginPath();g.arc(drag.x+dx*k,drag.y+dy*k,22,0,TAU);g.fill();
+  }
+  const place=1+snakes.filter(s=>s.size>me.size).length;
+  $('info').textContent=`Длина ${Math.floor(me.size)} · место ${place} из ${snakes.length} · рекорд ${save.best}`;
+}
+const at=e=>{const r=c.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+c.onpointerdown=e=>{if(drag)return;const[x,y]=at(e);drag={id:e.pointerId,x,y,cx:x,cy:y}};
+addEventListener('pointermove',e=>{
+  if(!drag||e.pointerId!==drag.id)return;
+  [drag.cx,drag.cy]=at(e);const dx=drag.cx-drag.x,dy=drag.cy-drag.y;
+  if(Math.hypot(dx,dy)>6)me.want=Math.atan2(dy,dx);
+});
+const up=e=>{if(drag&&e.pointerId===drag.id)drag=null};
+addEventListener('pointerup',up);addEventListener('pointercancel',up);
+const b=$('boost');b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture?.(e.pointerId);boost=true};
+b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>boost=false;
+const KEYS={ArrowRight:0,ArrowDown:Math.PI/2,ArrowLeft:Math.PI,ArrowUp:-Math.PI/2,KeyD:0,KeyS:Math.PI/2,KeyA:Math.PI,KeyW:-Math.PI/2};
+addEventListener('keydown',e=>{if(e.code in KEYS)me.want=KEYS[e.code];if(e.code==='Space')boost=true});
+addEventListener('keyup',e=>{if(e.code==='Space')boost=false});
+const label=()=>$('diff').textContent='Боты: '+LEVEL[save.diff].n;
+$('diff').onclick=()=>{save.diff=(save.diff+1)%3;keep('gusenica',save);label();start()};
+addEventListener('resize',fit);
+let last=0;
+function frame(t){const dt=Math.min(.033,(t-last)/1000||0);last=t;if(!paused)step(dt);draw();requestAnimationFrame(frame)}
+label();fit();start();ask('Гусеница','Ведите пальцем: появится джойстик. Ешьте ягоды и растите. ⚡ ускоряет, но укорачивает.','Начать',start);requestAnimationFrame(frame);
+</script>
+<script src="music.js"></script>
+<script src="menu.js"></script>
+</body></html>

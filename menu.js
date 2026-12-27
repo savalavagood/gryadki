@@ -1,6 +1,6 @@
 // общее меню игр, выезжает слева по кнопке #navbtn
 (() => {
-  const games = [['./', '', 'Все игры'], ['gryadki.html', 'gryadki', 'Грядки'], ['mahjong.html', 'mahjong', 'Овощной маджонг'], ['zahvat.html', 'zahvat', 'Захват огорода'], ['raskraska.html', 'raskraska', 'Раскраска'], ['pupyrka.html', 'pupyrka', 'Пупырка'], ['kompot.html', 'kompot', 'Компот'], ['sortirovka.html', 'sortirovka', 'Разложи урожай'], ['salat.html', 'salat', 'Салатный шеф'], ['storozh.html', 'storozh', 'Огородный сторож']];
+  const games = [['./', '', 'Все игры'], ['gryadki.html', 'gryadki', 'Грядки'], ['mahjong.html', 'mahjong', 'Овощной маджонг'], ['zahvat.html', 'zahvat', 'Захват огорода'], ['raskraska.html', 'raskraska', 'Раскраска'], ['pupyrka.html', 'pupyrka', 'Пупырка'], ['kompot.html', 'kompot', 'Компот'], ['sortirovka.html', 'sortirovka', 'Разложи урожай'], ['salat.html', 'salat', 'Салатный шеф'], ['storozh.html', 'storozh', 'Огородный сторож'], ['gusenica.html', 'gusenica', 'Гусеница'], ['rostok.html', 'rostok', 'Росток'], ['prygun.html', 'prygun', 'Прыгучий редис'], ['povtori.html', 'povtori', 'Повтори за огородом']];
   const here = location.pathname.split('/').pop().replace('index.html', '');
   const style = document.createElement('style');
   style.textContent = '#navbtn{position:relative;z-index:900}#drawer img{border-radius:7px}#shade{position:fixed;inset:0;background:#0008;z-index:1000;display:none}.nav-open #shade{display:block}' +

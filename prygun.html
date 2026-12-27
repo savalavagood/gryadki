@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<title>Прыгучий редис</title>
+<link rel="icon" type="image/svg+xml" href="icon-prygun.svg">
+<link rel="apple-touch-icon" href="icon-prygun.png">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="mini.css">
+<style>canvas{touch-action:none;border-radius:16px;background:linear-gradient(#9fd8ff,#eaf7e0)}</style></head><body>
+<header><button id="navbtn" aria-label="Все игры">☰</button><h1><img src="icon-prygun.svg" alt="" width="24" height="24" style="vertical-align:-5px;border-radius:6px"> Прыгучий редис</h1><button id="music" aria-label="Музыка">🎵</button></header>
+<div class="line" id="info"></div>
+<div id="area"><canvas id="c"></canvas></div>
+<div class="line">Водите пальцем влево и вправо</div>
+<div id="over" role="dialog"><div><h2 id="ot"></h2><p id="op"></p><button id="ok"></button></div></div>
+<script src="mini.js"></script>
+<script>
+const W=320,H=480,save=load('prygun',{best:0});
+const c=$('c'),g=c.getContext('2d');
+let hero,plats,height,target,keyDir=0;
+function fit(){const r=$('area').getBoundingClientRect(),k=Math.min(r.width/W,r.height/H),d=Math.min(2,devicePixelRatio||1);c.style.width=W*k+'px';c.style.height=H*k+'px';c.width=W*k*d;c.height=H*k*d;g.setTransform(k*d,0,0,k*d,0,0)}
+function plat(y){
+  const hard=Math.min(1,height/6000),w=72-hard*24;
+  return{x:rnd(W-w),y,w,vx:Math.random()<hard*.5?(Math.random()<.5?-1:1)*(40+hard*50):0,spring:Math.random()<.07};
+}
+function start(){
+  height=0;hero={x:W/2,y:H-70,vy:-560};target=W/2;
+  plats=[{x:W/2-40,y:H-30,w:80,vx:0}];
+  for(let y=H-100;y>-20;y-=62)plats.push(plat(y));
+}
+function step(dt){
+  if(keyDir)target=Math.max(0,Math.min(W,target+keyDir*360*dt));
+  hero.x+=Math.max(-420*dt,Math.min(420*dt,target-hero.x));
+  const old=hero.y;hero.vy+=1100*dt;hero.y+=hero.vy*dt;
+  for(const p of plats){
+    if(p.vx){p.x+=p.vx*dt;if(p.x<0||p.x>W-p.w){p.vx*=-1;p.x=Math.max(0,Math.min(W-p.w,p.x))}}
+    if(hero.vy>0&&old+16<=p.y&&hero.y+16>=p.y&&hero.x>p.x-12&&hero.x<p.x+p.w+12){
+      hero.y=p.y-16;hero.vy=p.spring?-900:-560;beep(p.spring?800:350,.07,'sine');
+    }
+  }
+  if(hero.y<H*.4){
+    const d=H*.4-hero.y;hero.y=H*.4;height+=d;plats.forEach(p=>p.y+=d);
+    plats=plats.filter(p=>p.y<H+10);
+    // расстояние растёт, но всегда меньше высоты прыжка
+    for(let top=Math.min(...plats.map(p=>p.y)),gap=62+Math.min(50,height/120);top>-20;){top-=gap;plats.push(plat(top))}
+  }
+  if(hero.y>H+40){
+    const score=Math.floor(height/10);save.best=Math.max(save.best,score);keep('prygun',save);beep(130,.3,'sawtooth');
+    ask('Редис упал',`Высота ${score} · рекорд ${save.best}`,'Ещё раз',start);
+  }
+}
+function draw(){
+  g.clearRect(0,0,W,H);
+  for(const p of plats){
+    g.fillStyle='#4c7a34';g.beginPath();g.ellipse(p.x+p.w/2,p.y+6,p.w/2,7,0,0,7);g.fill();
+    if(p.spring){g.font='22px system-ui';g.textAlign='center';g.fillStyle='#000';g.fillText('🍄',p.x+p.w/2,p.y+2)}
+  }
+  const x=hero.x,y=hero.y;
+  g.fillStyle='#4c7a34';for(const a of [-.6,0,.6]){g.beginPath();g.ellipse(x+a*13,y-21,4,11,a,0,7);g.fill()}
+  g.fillStyle='#e8508a';g.beginPath();g.arc(x,y,16,0,7);g.fill();
+  g.fillStyle='#fff';g.beginPath();g.moveTo(x-7,y+13);g.lineTo(x,y+23);g.lineTo(x+7,y+13);g.fill();
+  for(const s of [-6,6]){g.fillStyle='#fff';g.beginPath();g.arc(x+s,y-3,4.5,0,7);g.fill();g.fillStyle='#000';g.beginPath();g.arc(x+s,y-2,2.2,0,7);g.fill()}
+  $('info').textContent=`Высота ${Math.floor(height/10)} · рекорд ${save.best}`;
+}
+// палец двигает героя на то же расстояние, чтобы не закрывать его
+let drag=null;
+addEventListener('pointerdown',e=>drag={x:e.clientX,from:hero.x});
+addEventListener('pointermove',e=>{if(drag)target=Math.max(0,Math.min(W,drag.from+(e.clientX-drag.x)*1.4*W/c.getBoundingClientRect().width))});
+addEventListener('pointerup',()=>drag=null);addEventListener('pointercancel',()=>drag=null);
+addEventListener('keydown',e=>{if(e.key==='ArrowLeft')keyDir=-1;if(e.key==='ArrowRight')keyDir=1});
+addEventListener('keyup',()=>keyDir=0);
+addEventListener('resize',fit);
+let last=0;
+function frame(t){const dt=Math.min(.025,(t-last)/1000||0);last=t;if(!paused)step(dt);draw();requestAnimationFrame(frame)}
+fit();start();ask('Прыгучий редис','Он прыгает сам. Ведите пальцем и не упадите. 🍄 подбрасывает выше.','Начать',start);requestAnimationFrame(frame);
+</script>
+<script src="music.js"></script>
+<script src="menu.js"></script>
+</body></html>

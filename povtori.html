@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<title>Повтори за огородом</title>
+<link rel="icon" type="image/svg+xml" href="icon-povtori.svg">
+<link rel="apple-touch-icon" href="icon-povtori.png">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="mini.css">
+<style>#grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;width:min(92%,52dvh)}#grid button{aspect-ratio:1;min-width:0;border-radius:28px;font-size:min(18vw,9dvh);opacity:.55;touch-action:none}#grid button.lit{opacity:1;transform:scale(1.05);box-shadow:0 0 0 6px #fff}</style></head><body>
+<header><button id="navbtn" aria-label="Все игры">☰</button><h1><img src="icon-povtori.svg" alt="" width="24" height="24" style="vertical-align:-5px;border-radius:6px"> Повтори за огородом</h1><button id="music" aria-label="Музыка">🎵</button></header>
+<div class="line" id="info"></div>
+<div id="area"><div id="grid"></div></div>
+<div class="line">Запомните порядок и повторите</div>
+<div id="over" role="dialog"><div><h2 id="ot"></h2><p id="op"></p><button id="ok"></button></div></div>
+<script src="mini.js"></script>
+<script>
+const PADS=[['🍅','#e8505b',262],['🌽','#fdd835',330],['🥦','#7cb342',392],['🍆','#8e5bd0',523]];
+const save=load('povtori',{best:0});
+let seq=[],pos=0,showing=true,run=0;
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const pads=PADS.map(([icon,color],i)=>{const b=document.createElement('button');b.textContent=icon;b.style.background=color;b.onpointerdown=()=>tap(i);$('grid').appendChild(b);return b});
+function light(i,ms){pads[i].classList.add('lit');beep(PADS[i][2],ms/1000);setTimeout(()=>pads[i].classList.remove('lit'),ms)}
+const info=t=>$('info').textContent=`${t} · длина ${seq.length} · рекорд ${save.best}`;
+async function next(){
+  const id=++run;showing=true;seq.push(rnd(4));info('Смотрите');
+  await wait(700);
+  const ms=Math.max(220,520-seq.length*22);
+  for(const i of seq){
+    while(paused)await wait(200);
+    if(id!==run)return;
+    light(i,ms);await wait(ms+140);
+  }
+  pos=0;showing=false;info('Ваш ход');
+}
+function start(){seq=[];next()}
+function tap(i){
+  if(showing||paused)return;
+  light(i,220);
+  if(i!==seq[pos]){showing=true;beep(110,.4,'sawtooth');return ask('Не тот порядок',`Вы запомнили: ${seq.length-1} · рекорд ${save.best}`,'Ещё раз',start)}
+  if(++pos===seq.length){showing=true;save.best=Math.max(save.best,seq.length);keep('povtori',save);next()}
+}
+info('Готовы?');ask('Повтори за огородом','Грядки мигают по очереди. Нажмите их в том же порядке.','Начать',start);
+</script>
+<script src="music.js"></script>
+<script src="menu.js"></script>
+</body></html>

@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<title>Росток</title>
+<link rel="icon" type="image/svg+xml" href="icon-rostok.svg">
+<link rel="apple-touch-icon" href="icon-rostok.png">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="mini.css">
+<style>#grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;width:min(100%,56dvh);aspect-ratio:1;background:#8a5a36;padding:8px;border-radius:16px;grid-template-rows:repeat(4,1fr)}#grid div{background:#b98a60;border-radius:10px;display:grid;place-items:center;font-size:min(12vw,6.5dvh);min-height:0}#grid .on{background:#fff3d0}#grid .new{animation:pop .2s}@keyframes pop{from{transform:scale(.6)}}</style></head><body>
+<header><button id="navbtn" aria-label="Все игры">☰</button><h1><img src="icon-rostok.svg" alt="" width="24" height="24" style="vertical-align:-5px;border-radius:6px"> Росток</h1><button id="music" aria-label="Музыка">🎵</button></header>
+<div class="line" id="info"></div>
+<div id="area"><div id="grid"></div></div>
+<div class="line">Смахивайте: два одинаковых растут в следующий</div>
+<div class="line"><button id="undo">↩ Назад</button><button id="fresh">Заново</button></div>
+<div id="over" role="dialog"><div><h2 id="ot"></h2><p id="op"></p><button id="ok"></button></div></div>
+<script src="mini.js"></script>
+<script>
+const STAGE=['','🌰','🌱','🌿','🍀','🌷','🌻','🍓','🍎','🍉','🎃','👑'];
+const save=load('rostok',{best:0,cells:null,score:0});
+let cells=save.cells,score=save.score,prev=null,fresh=-1;
+function add(){const free=cells.map((v,i)=>v?-1:i).filter(i=>i>=0);if(!free.length)return;fresh=free[rnd(free.length)];cells[fresh]=Math.random()<.9?1:2}
+function start(){cells=Array(16).fill(0);score=0;prev=null;add();add();draw()}
+// сдвиг одной линии к началу
+function squash(line){
+  const a=line.filter(Boolean),out=[];let got=0;
+  for(let i=0;i<a.length;i++)if(a[i]===a[i+1]&&a[i]<11){out.push(a[i]+1);got+=2**(a[i]+1);i++}else out.push(a[i]);
+  while(out.length<4)out.push(0);
+  return[out,got];
+}
+function slid(dir){
+  const next=[...cells];let got=0;
+  for(let n=0;n<4;n++){
+    const ids=[0,1,2,3].map(k=>dir==='l'?n*4+k:dir==='r'?n*4+3-k:dir==='u'?k*4+n:(3-k)*4+n);
+    const[out,p]=squash(ids.map(i=>cells[i]));got+=p;ids.forEach((i,k)=>next[i]=out[k]);
+  }
+  return next.some((v,i)=>v!==cells[i])?[next,got]:null;
+}
+function move(dir){
+  if(paused)return;
+  const m=slid(dir);if(!m)return;
+  prev={cells,score};cells=m[0];score+=m[1];if(m[1])beep(300+Math.min(700,m[1]*4),.08);
+  add();draw();
+  if(!['l','r','u','d'].some(slid))ask('Грядка заполнена',`Очки: ${score}`,'Ещё раз',start);
+}
+function draw(){
+  $('grid').textContent='';
+  cells.forEach((v,i)=>{const d=document.createElement('div');d.textContent=STAGE[v];d.className=(v?'on':'')+(i===fresh?' new':'');$('grid').appendChild(d)});
+  save.best=Math.max(save.best,score);save.cells=cells;save.score=score;keep('rostok',save);
+  $('info').textContent=`Очки ${score} · рекорд ${save.best}`;$('undo').disabled=!prev;
+}
+let from=null;
+addEventListener('pointerdown',e=>from=e.target.closest('button')?null:[e.clientX,e.clientY]);
+addEventListener('pointerup',e=>{if(!from)return;const dx=e.clientX-from[0],dy=e.clientY-from[1];from=null;if(Math.max(Math.abs(dx),Math.abs(dy))>25)move(Math.abs(dx)>Math.abs(dy)?dx>0?'r':'l':dy>0?'d':'u')});
+addEventListener('keydown',e=>{const d={ArrowLeft:'l',ArrowRight:'r',ArrowUp:'u',ArrowDown:'d'}[e.key];if(d)move(d)});
+$('undo').onclick=()=>{if(prev){cells=prev.cells;score=prev.score;prev=null;fresh=-1;draw()}};
+$('fresh').onclick=()=>ask('Начать заново?','Текущая грядка пропадёт.','Да',start);
+if(cells&&cells.length===16&&['l','r','u','d'].some(slid))draw();else start();
+</script>
+<script src="music.js"></script>
+<script src="menu.js"></script>
+</body></html>
