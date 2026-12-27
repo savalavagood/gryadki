@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<title>Салатный шеф</title>
+<link rel="icon" type="image/png" href="icon-salat.png">
+<link rel="apple-touch-icon" href="icon-salat.png">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="mini.css">
+<style>canvas{width:100%;height:100%;touch-action:none;background:linear-gradient(#dff0c8,#f8f1de);border-radius:16px;position:absolute;inset:0}</style></head><body>
+<header><button id="navbtn" aria-label="Все игры">☰</button><h1>🥗 Салатный шеф</h1><button id="music" aria-label="Музыка">🎵</button></header>
+<div class="line" id="info"></div>
+<div class="line" id="order"></div>
+<div id="area"><canvas id="c"></canvas></div>
+<div id="over" role="dialog"><div><h2 id="ot"></h2><p id="op"></p><button id="ok"></button></div></div>
+<script src="mini.js"></script>
+<script>
+const FOOD=['🍅','🥒','🥕','🥑','🌽','🍎','🍓','🍋'];
+const save=load('salat',{best:0});
+const c=$('c'),g=c.getContext('2d');
+let W,H,things,bits,trail,order,lives,made,spawn,prev=null;
+function fit(){const r=c.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1);W=r.width;H=r.height;c.width=W*d;c.height=H*d;g.setTransform(d,0,0,d,0,0)}
+function recipe(){
+  const pool=[...FOOD],n=made<3?2:3;
+  order=Array.from({length:n},()=>({f:pool.splice(rnd(pool.length),1)[0],need:2+rnd(2)}));
+  show();
+}
+function show(){
+  $('order').textContent='Заказ: '+order.map(o=>o.need?`${o.f} ×${o.need}`:`${o.f} ✓`).join('   ');
+  $('info').textContent=`Салатов ${made} · рекорд ${save.best} · ${'❤️'.repeat(lives)}`;
+}
+function start(){things=[];bits=[];trail=[];lives=3;made=0;spawn=.5;recipe()}
+function throwUp(){
+  const want=order.filter(o=>o.need),r=Math.random();
+  const f=r<.55?want[rnd(want.length)].f:r<.86-Math.min(.05,made*.01)?FOOD[rnd(FOOD.length)]:'🪱';
+  const x=W*(.15+Math.random()*.7),peak=H*(.55+Math.random()*.3),G=H*.7;
+  things.push({f,x,y:H+30,vx:(W/2-x)*.25+(Math.random()-.5)*60,vy:-Math.sqrt(2*G*(peak+30))});
+}
+function cut(t){
+  t.cut=true;bits.push({f:t.f,x:t.x,y:t.y,vx:-90,vy:-60,h:0},{f:t.f,x:t.x,y:t.y,vx:90,vy:-60,h:1});
+  const o=order.find(o=>o.f===t.f&&o.need);
+  if(o){o.need--;beep(600,.09)}
+  else{lives--;beep(130,.25,'sawtooth')}
+  if(order.every(o=>!o.need)){made++;save.best=Math.max(save.best,made);keep('salat',save);beep(900,.3);recipe()}else show();
+  if(lives<=0)ask('Кухня закрыта',`Приготовлено салатов: ${made}`,'Ещё раз',start);
+}
+function step(dt){
+  if((spawn-=dt)<=0){throwUp();spawn=Math.max(.55,1.1-made*.05)}
+  const G=H*.7;
+  for(const t of [...things,...bits]){t.vy+=G*dt;t.x+=t.vx*dt;t.y+=t.vy*dt}
+  things=things.filter(t=>!t.cut&&t.y<H+60);bits=bits.filter(t=>t.y<H+60);
+  trail=trail.filter(p=>(p.life-=dt)>0);
+}
+function draw(){
+  g.clearRect(0,0,W,H);g.font='52px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#000';
+  things.forEach(t=>g.fillText(t.f,t.x,t.y));
+  for(const b of bits){g.save();g.beginPath();g.rect(b.h?b.x:b.x-40,b.y-40,40,80);g.clip();g.fillText(b.f,b.x,b.y);g.restore()}
+  g.strokeStyle='#4c7a34';g.lineWidth=5;g.lineCap='round';g.beginPath();trail.forEach((p,i)=>g[i?'lineTo':'moveTo'](p.x,p.y));g.stroke();
+}
+const at=e=>{const r=c.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top,life:.12}};
+c.onpointerdown=e=>{prev=at(e);trail=[prev]};
+addEventListener('pointermove',e=>{
+  if(!prev||paused)return;
+  const p=at(e),dx=p.x-prev.x,dy=p.y-prev.y,len=dx*dx+dy*dy;
+  if(len<16)return;
+  for(const t of things){
+    if(t.cut||paused)continue;
+    const k=Math.max(0,Math.min(1,((t.x-prev.x)*dx+(t.y-prev.y)*dy)/len));
+    if(Math.hypot(t.x-prev.x-k*dx,t.y-prev.y-k*dy)<30)cut(t);
+  }
+  trail.push(p);prev=p;
+});
+addEventListener('pointerup',()=>prev=null);addEventListener('pointercancel',()=>prev=null);
+addEventListener('resize',fit);
+let last=0;
+function frame(t){const dt=Math.min(.033,(t-last)/1000||0);last=t;if(!paused)step(dt);draw();requestAnimationFrame(frame)}
+fit();start();ask('Салатный шеф','Режьте пальцем только то, что в заказе. Лишнее и червяк 🪱 отнимают сердце.','Начать',start);requestAnimationFrame(frame);
+</script>
+<script src="music.js"></script>
+<script src="menu.js"></script>
+</body></html>

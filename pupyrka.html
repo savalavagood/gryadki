@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<title>Пупырка</title>
+<link rel="icon" type="image/png" href="icon-pupyrka.png">
+<link rel="apple-touch-icon" href="icon-pupyrka.png">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="mini.css">
+<style>#area{grid-template-columns:repeat(6,1fr);grid-auto-rows:min-content;gap:6px;align-content:center}#area button{width:100%;min-width:0;aspect-ratio:1;border-radius:50%;padding:0;font-size:min(8vw,36px);background:#cfe3a4;box-shadow:inset -3px -5px 8px #0003,inset 3px 4px 6px #fff;touch-action:none}#area button.pop{background:#e6d8bb;box-shadow:inset 3px 4px 8px #0004}</style></head><body>
+<header><button id="navbtn" aria-label="Все игры">☰</button><h1>🫧 Пупырка</h1><button id="music" aria-label="Музыка">🎵</button></header>
+<div class="line" id="info"></div>
+<div id="area"></div>
+<div class="line"><button id="fresh">Новый лист</button></div>
+<div id="over" role="dialog"><div><h2 id="ot"></h2><p id="op"></p><button id="ok"></button></div></div>
+<script src="mini.js"></script>
+<script>
+const FOOD=['🍎','🍋','🍇','🍓','🥕','🌽'];
+const save=load('pupyrka',{sheets:0,pops:0});
+let items,target,left;
+function sheet(){
+  target=FOOD[rnd(FOOD.length)];
+  items=Array.from({length:42},()=>FOOD[rnd(FOOD.length)]);
+  if(!items.includes(target))items[rnd(42)]=target;
+  left=items.filter(f=>f===target).length;
+  $('area').textContent='';
+  items.forEach((f,i)=>{const b=document.createElement('button');b.dataset.i=i;b.setAttribute('aria-label','Пузырь');$('area').appendChild(b)});
+  info();
+}
+function info(){$('info').textContent=`Найдите все ${target}: осталось ${left} · листов ${save.sheets} · хлопков ${save.pops}`}
+function pop(b){
+  if(!b||b.className||paused)return;
+  const f=items[b.dataset.i];b.className='pop';b.textContent=f;save.pops++;beep(250+rnd(300),.07,'sine');navigator.vibrate?.(10);
+  if(f===target&&--left===0){save.sheets++;beep(900,.3);setTimeout(()=>ask('Нашли все! 🎉',`Листов пройдено: ${save.sheets}`,'Ещё лист',sheet),250)}
+  keep('pupyrka',save);info();
+}
+// можно вести пальцем по пузырям
+let down=false;
+const under=e=>document.elementFromPoint(e.clientX,e.clientY)?.closest('#area button');
+addEventListener('pointerdown',e=>{down=true;pop(under(e))});
+addEventListener('pointermove',e=>{if(down)pop(under(e))});
+addEventListener('pointerup',()=>down=false);addEventListener('pointercancel',()=>down=false);
+$('fresh').onclick=sheet;sheet();
+</script>
+<script src="music.js"></script>
+<script src="menu.js"></script>
+</body></html>

@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<title>Огородный сторож</title>
+<link rel="icon" type="image/png" href="icon-storozh.png">
+<link rel="apple-touch-icon" href="icon-storozh.png">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="mini.css">
+<style>#area{grid-template-columns:repeat(3,1fr);gap:12px;align-content:center}#area button{width:100%;min-width:0;aspect-ratio:1;border-radius:24px;font-size:min(15vw,70px);background:#a8754c;box-shadow:inset 0 8px 14px #0005;padding:0;touch-action:none}#area button.hit{background:#ffd84a}</style></head><body>
+<header><button id="navbtn" aria-label="Все игры">☰</button><h1>🐛 Огородный сторож</h1><button id="music" aria-label="Музыка">🎵</button></header>
+<div class="line" id="info"></div>
+<div id="area"></div>
+<div class="line">Гоните 🐛🐌🐀 и не трогайте пчёл 🐝 и ягоды 🍓</div>
+<div id="over" role="dialog"><div><h2 id="ot"></h2><p id="op"></p><button id="ok"></button></div></div>
+<script src="mini.js"></script>
+<script>
+const BAD=['🐛','🐌','🐀'],GOOD=['🐝','🍓'];
+const save=load('storozh',{level:1,best:0});
+let cells=[],score,time,goal,spawn;
+for(let i=0;i<9;i++){
+  const b=document.createElement('button');b.setAttribute('aria-label','Грядка');$('area').appendChild(b);
+  const cell={b,f:'',life:0};cells.push(cell);
+  b.onpointerdown=()=>tap(cell);
+}
+function start(){score=0;time=30;spawn=.3;goal=10+save.level*2;cells.forEach(clear);show()}
+function clear(c){c.f='';c.life=0;c.b.textContent='';c.b.className=''}
+function show(){$('info').textContent=`Уровень ${save.level} · ${score}/${goal} · ⏱ ${Math.ceil(time)} · рекорд ${save.best}`}
+function tap(c){
+  if(paused||!c.f||c.b.className)return;
+  if(BAD.includes(c.f)){score++;beep(550+rnd(200),.08)}else{score=Math.max(0,score-2);beep(140,.25,'sawtooth')}
+  c.b.className='hit';c.b.textContent=BAD.includes(c.f)?'💨':'❌';c.life=.2;show();
+  if(score>=goal){save.best=Math.max(save.best,save.level);save.level++;keep('storozh',save);beep(900,.3);ask('Урожай спасён! 🎉',`Вредителей прогнали: ${score}`,`Уровень ${save.level}`,start)}
+}
+function step(dt){
+  time-=dt;spawn-=dt;
+  for(const c of cells)if(c.f&&(c.life-=dt)<=0)clear(c);
+  if(spawn<=0){
+    const free=cells.filter(c=>!c.f);
+    if(free.length){const c=free[rnd(free.length)],good=Math.random()<.22;c.f=(good?GOOD:BAD)[rnd(good?2:3)];c.b.textContent=c.f;c.life=Math.max(.75,1.6-save.level*.08)}
+    spawn=Math.max(.35,.8-save.level*.035);
+  }
+  if(time<=0){time=0;ask('Время вышло',`Набрано ${score} из ${goal}`,'Ещё раз',start)}
+  show();
+}
+let last=Date.now();
+setInterval(()=>{const now=Date.now(),dt=Math.min(.2,(now-last)/1000);last=now;if(!paused&&!document.hidden)step(dt)},50);
+start();ask('Огородный сторож','Прогоняйте вредителей за 30 секунд.','Начать',start);
+</script>
+<script src="music.js"></script>
+<script src="menu.js"></script>
+</body></html>

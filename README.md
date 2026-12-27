@@ -30,3 +30,7 @@ https://savalavagood.github.io/gryadki/zahvat.html
 https://savalavagood.github.io/gryadki/raskraska.html
 
 50 пиксельных картинок по номерам.
+
+## Мини-игры
+
+Пупырка, Компот, Разложи урожай, Салатный шеф, Огородный сторож: всё в меню ☰.

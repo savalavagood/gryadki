@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<title>Разложи урожай</title>
+<link rel="icon" type="image/png" href="icon-sortirovka.png">
+<link rel="apple-touch-icon" href="icon-sortirovka.png">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="mini.css">
+<style>#area{display:flex;flex-wrap:wrap;gap:18px 10px;justify-content:center;align-content:center}.box{width:58px;height:190px;padding:5px;border:4px solid #8a5a36;border-top:0;border-radius:0 0 18px 18px;display:flex;flex-direction:column-reverse;align-items:center;background:#fff8}.box span{font-size:34px;line-height:43px;height:43px}.box.sel{background:#ffd84a88}.box.sel span:last-child{transform:translateY(-12px)}</style></head><body>
+<header><button id="navbtn" aria-label="Все игры">☰</button><h1>🧺 Разложи урожай</h1><button id="music" aria-label="Музыка">🎵</button></header>
+<div class="line" id="info"></div>
+<div id="area"></div>
+<div class="line"><button id="undo">↩ Назад</button><button id="more">+ Корзина</button><button id="redo">Заново</button></div>
+<div id="over" role="dialog"><div><h2 id="ot"></h2><p id="op"></p><button id="ok"></button></div></div>
+<script src="mini.js"></script>
+<script>
+const FOOD=['🍎','🍋','🍇','🥕','🥦','🍆','🌽','🍓','🍑'];
+const save=load('sortirovka',{level:1});
+let boxes,first,history,sel,used;
+const copy=b=>b.map(x=>[...x]);
+const done=b=>b.every(x=>!x.length||(x.length===4&&x.every(f=>f===x[0])));
+function can(b,i,j){
+  const a=b[i],t=b[j];
+  if(i===j||!a.length||t.length===4)return false;
+  return !t.length||t[t.length-1]===a[a.length-1];
+}
+function move(b,i,j){const f=b[i][b[i].length-1];while(b[i].length&&b[j].length<4&&b[i][b[i].length-1]===f)b[j].push(b[i].pop())}
+// проверяем, что расклад решается
+function solvable(start){
+  const seen=new Set();let budget=6000;
+  return (function go(b){
+    if(done(b))return true;
+    const key=b.map(x=>x.join('')).sort().join('|');
+    if(seen.has(key)||--budget<0)return false;seen.add(key);
+    for(let i=0;i<b.length;i++)for(let j=0;j<b.length;j++){
+      if(!can(b,i,j))continue;
+      if(!b[j].length&&b[i].every(f=>f===b[i][0]))continue;
+      const n=copy(b);move(n,i,j);if(go(n))return true;
+    }
+    return false;
+  })(start);
+}
+function level(){
+  const kinds=Math.min(3+(save.level-1>>1),9);
+  for(let n=0;n<60;n++){
+    const all=FOOD.slice(0,kinds).flatMap(f=>[f,f,f,f]);
+    for(let i=all.length-1;i>0;i--){const j=rnd(i+1);[all[i],all[j]]=[all[j],all[i]]}
+    boxes=Array.from({length:kinds},(_,i)=>all.slice(i*4,i*4+4)).concat([[],[]]);
+    if(!done(boxes)&&solvable(boxes))break;
+  }
+  first=copy(boxes);history=[];sel=null;used=false;draw();
+}
+function draw(){
+  $('area').textContent='';
+  boxes.forEach((x,i)=>{
+    const d=document.createElement('div');d.className='box'+(sel===i?' sel':'');
+    x.forEach(f=>{const s=document.createElement('span');s.textContent=f;d.appendChild(s)});
+    d.onclick=()=>tap(i);$('area').appendChild(d);
+  });
+  $('info').textContent=`Уровень ${save.level} · в каждой корзине только один вид`;
+  $('undo').disabled=!history.length;$('more').disabled=used;
+}
+function tap(i){
+  if(sel===null){if(boxes[i].length)sel=i}
+  else if(can(boxes,sel,i)){
+    history.push(copy(boxes));move(boxes,sel,i);sel=null;beep(500,.08);
+    if(done(boxes)){draw();save.level++;keep('sortirovka',save);beep(900,.3);return ask('Всё разложено! 🎉','Дальше сложнее',`Уровень ${save.level}`,level)}
+  }else sel=sel===i?null:boxes[i].length?i:null;
+  draw();
+}
+$('undo').onclick=()=>{if(history.length){boxes=history.pop();sel=null;draw()}};
+$('more').onclick=()=>{used=true;boxes.push([]);history.forEach(h=>h.push([]));draw()};
+$('redo').onclick=()=>{boxes=copy(first);history=[];sel=null;used=false;draw()};
+level();
+</script>
+<script src="music.js"></script>
+<script src="menu.js"></script>
+</body></html>
